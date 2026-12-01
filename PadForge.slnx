@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PadForge.Cli/PadForge.Cli.csproj" />
+    <Project Path="src/PadForge.Core/PadForge.Core.csproj" />
+    <Project Path="src/PadForge.Engine/PadForge.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PadForge.Core.Tests/PadForge.Core.Tests.csproj" />
+    <Project Path="tests/PadForge.Engine.Tests/PadForge.Engine.Tests.csproj" />
+  </Folder>
+</Solution>

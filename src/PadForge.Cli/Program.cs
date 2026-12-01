@@ -1,0 +1,221 @@
+using System.Globalization;
+using System.Text;
+using PadForge.Core;
+using PadForge.Core.Mapping;
+using PadForge.Core.Profiles;
+using PadForge.Engine;
+using PadForge.Engine.Input;
+using PadForge.Engine.Output;
+using PadForge.Engine.Runtime;
+
+Console.OutputEncoding = Encoding.UTF8;
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+
+EmulationEngine? engineRef = null;
+var inputs = new InputRegistry([
+    new XInputProvider(() => engineRef?.VirtualXInputSlots ?? new HashSet<int>()),
+    new DirectInputProvider(),
+]);
+var engine = new EmulationEngine(inputs, [new ViGEmBackend()]);
+engineRef = engine;
+
+try
+{
+    return args.FirstOrDefault()?.ToLowerInvariant() switch
+    {
+        "list" => List(),
+        "monitor" when args.Length >= 2 => Monitor(args[1]),
+        "run" when args.Length >= 2 => Run(args[1], args[2..]),
+        "profiles" => Profiles(),
+        _ => Usage(),
+    };
+}
+catch (Exception ex) when (ex is InvalidOperationException or ProfileValidationException
+                               or System.Text.Json.JsonException or IOException or ArgumentException)
+{
+    Console.Error.WriteLine($"error: {ex.Message}");
+    return 1;
+}
+finally
+{
+    engine.Dispose();
+}
+
+int Usage()
+{
+    Console.WriteLine("""
+        PadForge CLI prototype
+
+          padforge-cli list                               input devices and output backends
+          padforge-cli monitor <device>                   live view of the physical device
+          padforge-cli run <device> [options]             emulate a virtual controller
+              --target xbox360|ds4                        (default: xbox360, or the profile's target)
+              --profile <file.json>                       mapping profile
+              --hz <60..1000>                             polling rate (default 1000)
+          padforge-cli profiles                           list profiles in the data folder
+
+        <device> is the number from `list` or an id such as xinput:0.
+        """);
+    return 2;
+}
+
+int List()
+{
+    Console.WriteLine("Output backends:");
+    foreach (var b in engine.Backends)
+        Console.WriteLine($"  {b.Name,-10} {b.UnavailableReason ?? "available"}");
+
+    Console.WriteLine();
+    Console.WriteLine("Input devices:");
+    var devices = inputs.Enumerate();
+    if (devices.Count == 0) Console.WriteLine("  (none)");
+    for (var i = 0; i < devices.Count; i++)
+    {
+        var d = devices[i];
+        Console.WriteLine($"  [{i + 1}] {d.Api,-7} {d.VidPid}  {d.Name}");
+        Console.WriteLine($"       {d.Id}");
+    }
+    return 0;
+}
+
+string ResolveDevice(string arg)
+{
+    if (int.TryParse(arg, out var n))
+    {
+        var devices = inputs.Enumerate();
+        if (n < 1 || n > devices.Count) throw new ArgumentException($"No device #{n}; run `list`.");
+        return devices[n - 1].Id;
+    }
+    return arg;
+}
+
+int Monitor(string deviceArg)
+{
+    var id = ResolveDevice(deviceArg);
+    using var device = inputs.Open(id) ?? throw new InvalidOperationException($"Device '{id}' is not connected.");
+    using var stop = HookCtrlC();
+    Console.Clear();
+    Console.CursorVisible = false;
+    var state = new PadState();
+    while (!stop.IsCancellationRequested)
+    {
+        if (!device.TryRead(ref state))
+        {
+            Console.WriteLine("Device disconnected.");
+            return 1;
+        }
+        Console.SetCursorPosition(0, 0);
+        Console.WriteLine($"{device.Info.Name} ({device.Info.Id})  — Ctrl+C to exit");
+        Console.WriteLine();
+        Console.Write(Render("raw", state));
+        Thread.Sleep(33);
+    }
+    Console.CursorVisible = true;
+    return 0;
+}
+
+int Run(string deviceArg, string[] options)
+{
+    var id = ResolveDevice(deviceArg);
+    var profile = new Profile { Name = "CLI" };
+    VirtualPadKind? targetOverride = null;
+
+    for (var i = 0; i < options.Length; i++)
+    {
+        var value = i + 1 < options.Length ? options[i + 1] : throw new ArgumentException($"{options[i]} needs a value.");
+        switch (options[i])
+        {
+            case "--profile":
+                profile = ProfileSerializer.Deserialize(File.ReadAllText(value));
+                i++;
+                break;
+            case "--target":
+                targetOverride = value.ToLowerInvariant() switch
+                {
+                    "xbox360" or "x360" => VirtualPadKind.Xbox360,
+                    "ds4" or "dualshock4" => VirtualPadKind.DualShock4,
+                    _ => throw new ArgumentException($"Unsupported target '{value}'. Use xbox360 or ds4."),
+                };
+                i++;
+                break;
+            case "--hz":
+                engine.PollingRateHz = int.Parse(value, CultureInfo.InvariantCulture);
+                i++;
+                break;
+            default:
+                throw new ArgumentException($"Unknown option '{options[i]}'.");
+        }
+    }
+    if (targetOverride is { } t) profile.Target = t;
+
+    var session = engine.StartSession(id, CompiledProfile.Compile(profile));
+    engine.Start();
+
+    using var stop = HookCtrlC();
+    Console.Clear();
+    Console.CursorVisible = false;
+    while (!stop.IsCancellationRequested)
+    {
+        var s = session.GetStats();
+        var sb = new StringBuilder();
+        sb.AppendLine($"{session.Device?.Name ?? id} → virtual {session.VirtualPad.Kind}" +
+                      (session.VirtualPad.XInputSlot is { } slot ? $" (XInput #{slot + 1})" : "") +
+                      $"   profile: {profile.Name}   — Ctrl+C to stop");
+        sb.AppendLine($"status: {s.Status,-16} loop: {engine.MeasuredHz,7:F1} Hz   frames: {s.Frames,-10} submits: {s.Submits,-10}");
+        sb.AppendLine($"mapping latency: last {s.LastLatencyMs:F3} ms, max {s.MaxLatencyMs:F3} ms");
+        var fb = s.LastFeedback;
+        sb.AppendLine($"feedback → device: low {fb.LowFreq:F2} high {fb.HighFreq:F2} lightbar {fb.Lightbar?.ToString() ?? "-"}      ");
+        sb.AppendLine();
+        sb.Append(Render("physical", s.Raw));
+        sb.AppendLine();
+        sb.Append(Render("virtual", s.Mapped));
+        Console.SetCursorPosition(0, 0);
+        Console.Write(sb.ToString());
+        Thread.Sleep(50);
+    }
+    Console.CursorVisible = true;
+    engine.Stop();
+    engine.StopSession(session);
+    return 0;
+}
+
+int Profiles()
+{
+    var paths = AppPaths.Current;
+    Console.WriteLine($"Data folder: {paths.DataDirectory}{(paths.IsPortable ? " (portable)" : "")}");
+    var results = new ProfileStore(paths.ProfilesDirectory).LoadAll();
+    if (results.Count == 0) Console.WriteLine("  (no profiles)");
+    foreach (var r in results)
+    {
+        Console.WriteLine(r.Profile is { } p
+            ? $"  {Path.GetFileName(r.Path),-40} {p.Name} → {p.Target}"
+            : $"  {Path.GetFileName(r.Path),-40} INVALID: {r.Error}");
+    }
+    return 0;
+}
+
+static string Render(string title, in PadState s)
+{
+    var sb = new StringBuilder();
+    sb.AppendLine($"[{title}]");
+    sb.AppendLine($"  L ({s.Get(PadAxis.LeftX),6:F3}, {s.Get(PadAxis.LeftY),6:F3})  R ({s.Get(PadAxis.RightX),6:F3}, {s.Get(PadAxis.RightY),6:F3})  " +
+                  $"LT {s.LeftTrigger:F2}  RT {s.RightTrigger:F2}");
+    sb.AppendLine($"  aux ({s.Get(PadAxis.Aux0),6:F3}, {s.Get(PadAxis.Aux1),6:F3}, {s.Get(PadAxis.Aux2),6:F3}, {s.Get(PadAxis.Aux3),6:F3})");
+    var copy = s;
+    var pressed = Enumerable.Range(0, PadState.ButtonCount)
+        .Where(i => copy.IsPressed(i))
+        .Select(i => Enum.IsDefined((PadButton)i) ? ((PadButton)i).ToString() : "button" + i);
+    sb.AppendLine($"  buttons: {string.Join(' ', pressed)}".PadRight(Console.WindowWidth - 1));
+    return sb.ToString();
+}
+
+static CancellationTokenSource HookCtrlC()
+{
+    var cts = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) =>
+    {
+        e.Cancel = true;
+        cts.Cancel();
+    };
+    return cts;
+}

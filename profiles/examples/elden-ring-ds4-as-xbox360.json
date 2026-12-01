@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schemas/profile.schema.json",
+  "name": "Elden Ring — DS4 як Xbox 360",
+  "version": 1,
+  "source": { "match": { "vid": "054C", "pid": "09CC" } },
+  "target": "xbox360",
+  "autoSwitch": { "processes": ["eldenring.exe"] },
+  "hideSource": true,
+  "sticks": {
+    "left":  { "deadzone": 0.08, "shape": "radial", "curve": "linear" },
+    "right": { "deadzone": 0.06, "shape": "radial", "curve": { "exp": 1.6 } }
+  },
+  "map": [
+    { "from": "cross",    "to": "a" },
+    { "from": "touchpad", "to": "back" },
+    { "from": "l2",       "to": "lt", "threshold": 0.05 }
+  ],
+  "layers": [
+    { "hold": "ps", "map": [ { "from": "dpad_up", "to": "macro:quick_save" } ] }
+  ],
+  "feedback": { "rumbleScale": 1.0, "triggerToMain": 0.5, "lightbar": "#2050FF" }
+}

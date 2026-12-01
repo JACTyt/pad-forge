@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/padforge/padforge/schemas/profile.schema.json",
+  "title": "PadForge profile",
+  "type": "object",
+  "required": ["name", "version"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "type": "integer", "const": 1 },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "match": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "vid": { "$ref": "#/$defs/hexId" },
+            "pid": { "$ref": "#/$defs/hexId" },
+            "name": { "type": "string" },
+            "api": { "enum": ["xinput", "dinput", "hid"] }
+          }
+        }
+      }
+    },
+    "target": { "enum": ["xbox360", "ds4", "dualsense", "xboxone", "xboxseries", "dinput"] },
+    "autoSwitch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "processes": { "type": "array", "items": { "type": "string", "pattern": "\\.exe$" } }
+      }
+    },
+    "hideSource": { "type": "boolean" },
+    "sticks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "left": { "$ref": "#/$defs/stick" },
+        "right": { "$ref": "#/$defs/stick" }
+      }
+    },
+    "triggers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "left": { "$ref": "#/$defs/trigger" },
+        "right": { "$ref": "#/$defs/trigger" }
+      }
+    },
+    "map": { "$ref": "#/$defs/rules" },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["hold", "map"],
+        "additionalProperties": false,
+        "properties": {
+          "hold": { "$ref": "#/$defs/control" },
+          "map": { "$ref": "#/$defs/rules" }
+        }
+      }
+    },
+    "feedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rumbleScale": { "$ref": "#/$defs/scale" },
+        "lowFreqScale": { "$ref": "#/$defs/scale" },
+        "highFreqScale": { "$ref": "#/$defs/scale" },
+        "triggerScale": { "$ref": "#/$defs/scale" },
+        "triggerToMain": { "type": "number", "minimum": 0, "maximum": 1 },
+        "lightbar": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "watchdogSeconds": { "type": "number", "minimum": 0, "maximum": 60 }
+      }
+    }
+  },
+  "$defs": {
+    "hexId": { "type": "string", "pattern": "^[0-9A-Fa-f]{4}$" },
+    "unit": { "type": "number", "minimum": 0, "exclusiveMaximum": 1 },
+    "scale": { "type": "number", "minimum": 0, "maximum": 2 },
+    "control": {
+      "type": "string",
+      "description": "Button (a/cross, b/circle, x/square, y/triangle, lb/l1, rb/r1, back/share, start/options, ls/l3, rs/r3, guide/ps, dpad_up.., touchpad, mic, paddle1..4, button0..31), axis (lx, ly, rx, ry, aux0..3; suffix + / - = half axis, ~ = full axis rescaled to 0..1 for DirectInput triggers), trigger (lt/l2, rt/r2)."
+    },
+    "target": {
+      "type": "string",
+      "description": "A control, \"none\" to disable, or \"macro:<name>\"."
+    },
+    "curve": {
+      "oneOf": [
+        { "const": "linear" },
+        {
+          "type": "object", "required": ["exp"], "additionalProperties": false,
+          "properties": { "exp": { "type": "number", "exclusiveMinimum": 0 } }
+        },
+        {
+          "type": "object", "required": ["points"], "additionalProperties": false,
+          "properties": {
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "array", "minItems": 2, "maxItems": 2,
+                "items": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "stick": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "deadzone": { "$ref": "#/$defs/unit" },
+        "outerDeadzone": { "$ref": "#/$defs/unit" },
+        "shape": { "enum": ["radial", "axial"] },
+        "curve": { "$ref": "#/$defs/curve" },
+        "invertX": { "type": "boolean" },
+        "invertY": { "type": "boolean" }
+      }
+    },
+    "trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "deadzone": { "$ref": "#/$defs/unit" },
+        "curve": { "$ref": "#/$defs/curve" }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "to"],
+        "additionalProperties": false,
+        "properties": {
+          "from": { "$ref": "#/$defs/control" },
+          "to": { "$ref": "#/$defs/target" },
+          "threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+          "invert": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}
