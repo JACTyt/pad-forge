@@ -6,10 +6,10 @@
              x:DataType="vm:KeyboardMouseEditorViewModel"
              x:Name="Root"
              Focusable="True">
-  <DockPanel Margin="32,24">
+  <DockPanel Margin="{Binding OuterMargin}">
     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
       <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Classes="h1" Text="{l:T 'Клавіатура й миша'}" />
+        <TextBlock Classes="h1" Text="{l:T 'Клавіатура й миша'}" IsVisible="{Binding !IsEmbedded}" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,0,48,0">
           <Button Content="{l:T 'Зберегти'}" Classes="accent" Command="{Binding SaveCommand}" />
           <Button Content="{l:T 'Скасувати'}" Command="{Binding CancelCommand}" />

@@ -11,6 +11,8 @@ public sealed class AppSettings
     public bool CloseToTray { get; set; } = true;
     /// <summary>"uk" or "en"; null = by Windows language.</summary>
     public string? Language { get; set; }
+    /// <summary>"system", "light" or "dark".</summary>
+    public string Theme { get; set; } = "system";
     /// <summary>The help/tutorial page has been shown once (first run).</summary>
     public bool HelpShown { get; set; }
 }

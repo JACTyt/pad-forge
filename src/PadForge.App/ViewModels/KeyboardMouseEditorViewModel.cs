@@ -35,10 +35,11 @@ public sealed partial class KeyboardMouseEditorViewModel : ObservableObject
     private readonly Action _close;
     private KeyboardMouseLayout _layout;
 
-    public KeyboardMouseEditorViewModel(AppServices services, Action close)
+    public KeyboardMouseEditorViewModel(AppServices services, Action close, bool embedded = false)
     {
         _path = Path.Combine(services.Paths.DataDirectory, KeyboardMouseLayout.FileName);
         _close = close;
+        IsEmbedded = embedded;
         _layout = KeyboardMouseLayout.Load(_path);
 
         foreach (var t in MappingTable())
@@ -53,6 +54,8 @@ public sealed partial class KeyboardMouseEditorViewModel : ObservableObject
     }
 
     public ObservableCollection<KeyRowViewModel> Rows { get; } = [];
+    public bool IsEmbedded { get; }
+    public Avalonia.Thickness OuterMargin => IsEmbedded ? new Avalonia.Thickness(0, 12, 0, 0) : new Avalonia.Thickness(32, 24);
     public IReadOnlyList<MouseStickOption> StickOptions { get; }
 
     [ObservableProperty] private MouseStickOption? _selectedMouseStick;
@@ -179,6 +182,7 @@ public sealed partial class KeyboardMouseEditorViewModel : ObservableObject
         try
         {
             _layout.Save(_path);
+            if (IsEmbedded) Message = L.T("Збережено.");
             _close();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -188,5 +192,10 @@ public sealed partial class KeyboardMouseEditorViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Cancel() => _close();
+    private void Cancel()
+    {
+        if (IsEmbedded) LoadFrom(KeyboardMouseLayout.Load(_path));
+        Message = null;
+        _close();
+    }
 }

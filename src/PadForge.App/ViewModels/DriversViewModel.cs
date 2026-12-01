@@ -11,6 +11,8 @@ public sealed partial class DriversViewModel(AppServices services) : PageViewMod
 {
     public override string Title => L.T("Драйвери");
 
+    public override Avalonia.Media.Geometry? Icon => Icons.Get("Chip");
+
     public override PageHelp.Topic? HelpTopic => PageHelp.Topic.Drivers;
 
     public ObservableCollection<DriverStatus> Drivers { get; } = [];
@@ -31,9 +33,15 @@ public sealed partial class DriversViewModel(AppServices services) : PageViewMod
             var status = services.Host.GetStatus();
             foreach (var b in status.Backends)
             {
-                Drivers.Add(new DriverStatus(b.Name, L.T("Віртуальні Xbox 360 і DualShock 4"),
-                    b.UnavailableReason is null, b.UnavailableReason ?? L.T("Встановлено, працює"),
-                    "https://github.com/nefarius/ViGEmBus/releases"));
+                var viiper = b.Name == "VIIPER";
+                Drivers.Add(new DriverStatus(b.Name,
+                    viiper ? L.T("Віртуальний DualSense (PS5). Потрібні сервер VIIPER і драйвер usbip-win2 (встановлюється разом із VIIPER).")
+                           : L.T("Віртуальні Xbox 360 і DualShock 4"),
+                    b.UnavailableReason is null,
+                    b.UnavailableReason is null ? L.T("Встановлено, працює")
+                        : viiper ? L.T("Сервер VIIPER не запущено. Встановіть: winget install Alia5.VIIPER — і запустіть (автозапуск налаштовує його інсталятор).")
+                        : b.UnavailableReason,
+                    viiper ? Engine.Output.ViiperBackend.DownloadUrl : "https://github.com/nefarius/ViGEmBus/releases"));
             }
             Drivers.Add(new DriverStatus("HidHide", L.T("Приховування фізичного контролера від ігор"),
                 status.HidHideAvailable, status.HidHideAvailable ? L.T("Встановлено, працює") : L.T("Не встановлено"),

@@ -11,6 +11,11 @@ using PadForge.Core.Hosting;
 
 namespace PadForge.App.ViewModels;
 
+public sealed record TargetOption(VirtualPadKind Kind, string Name, bool IsAvailable)
+{
+    public override string ToString() => Name;
+}
+
 public sealed record SourceOption(ControlRef Control, string Name)
 {
     public override string ToString() => Name;
@@ -38,14 +43,14 @@ public sealed partial class BindingItemViewModel(ControlRef target, string label
     public string TargetTitle => L.F("Ціль: {0}", Label);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SourceShort), nameof(IsRemapped))]
+    [NotifyPropertyChangedFor(nameof(SourceShort), nameof(IsRemapped), nameof(Tip))]
     private SourceOption? _source;
 
     [ObservableProperty]
     private float? _threshold;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsRemapped))]
+    [NotifyPropertyChangedFor(nameof(IsRemapped), nameof(Tip))]
     private bool _invert;
 
     [ObservableProperty]
@@ -53,6 +58,8 @@ public sealed partial class BindingItemViewModel(ControlRef target, string label
 
     [ObservableProperty]
     private bool _isActive;
+
+    public string Tip => $"{Label} ← {Source?.Name ?? "—"}";
 
     public string SourceShort => Source is null || Source.Control == ControlRef.None ? "—" : Source.Control.ToName();
     public bool IsRemapped => Source?.Control != Target || Invert || Threshold is not null;
@@ -133,7 +140,8 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
     private PadState _learnBaseline;
     private long _learnStarted;
 
-    public ProfileEditorViewModel(AppServices services, string path, Profile profile, Action<bool> close)
+    public ProfileEditorViewModel(AppServices services, string path, Profile profile, Action<bool> close,
+        VirtualPadKind? embeddedTarget = null, string? deviceId = null)
     {
         _services = services;
         _path = path;
@@ -142,7 +150,9 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
         Name = profile.Name;
         Targets = Enum.GetValues<VirtualPadKind>().Select(k => new TargetOption(k, k.ToDisplayName(), true)).ToList();
-        SelectedTarget = Targets.First(t => t.Kind == profile.Target);
+        IsEmbedded = embeddedTarget is not null;
+        var target = embeddedTarget ?? profile.Target;
+        SelectedTarget = Targets.First(t => t.Kind == target);
         HideSource = profile.HideSource;
         foreach (var p in profile.AutoSwitch?.Processes ?? []) Processes.Add(p);
 
@@ -151,7 +161,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
 
         var table = MappingTable.FromRules(profile.Map, MappingTable.TargetsFor(profile.Target));
         _extraRules = table.ExtraRules;
-        BuildBindings(profile.Target, table.Bindings);
+        BuildBindings(target, MappingTable.FromRules(profile.Map, MappingTable.TargetsFor(target)).Bindings);
 
         LeftStick = new StickEditorViewModel(L.T("Лівий стік"), profile.Sticks.Left);
         RightStick = new StickEditorViewModel(L.T("Правий стік"), profile.Sticks.Right);
@@ -177,13 +187,18 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         {
             LearnStatus = ex.Message;
         }
-        SelectedDevice = Devices.FirstOrDefault(d => d.Matches(profile.Source.Match)) ?? Devices.FirstOrDefault();
+        SelectedDevice = Devices.FirstOrDefault(d => d.Device.Id == deviceId)
+                         ?? Devices.FirstOrDefault(d => d.Matches(profile.Source.Match)) ?? Devices.FirstOrDefault();
 
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Input, (_, _) => Tick());
         _timer.Start();
     }
 
     public string FileName => Path.GetFileName(_path);
+
+    /// <summary>Shown inside a device page: target comes from the device; header and hide option are hidden.</summary>
+    public bool IsEmbedded { get; }
+    public Avalonia.Thickness OuterMargin => IsEmbedded ? new Avalonia.Thickness(0, 12, 0, 0) : new Avalonia.Thickness(32, 24);
     public string FileLabel => L.F("Файл: {0}", FileName);
     public IReadOnlyList<TargetOption> Targets { get; }
     public ObservableCollection<SourceOption> SourceOptions { get; }

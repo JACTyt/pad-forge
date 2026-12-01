@@ -23,10 +23,13 @@ public sealed partial class SettingsViewModel : PageViewModel
         StartMinimized = services.Settings.StartMinimized;
         CloseToTray = services.Settings.CloseToTray;
         AutoStart = Services.AutoStart.IsEnabled;
+        foreach (var o in ThemeOptions) o.IsSelected = o.Code == services.Settings.Theme;
         _loaded = true;
     }
 
     public override string Title => L.T("Налаштування");
+
+    public override Avalonia.Media.Geometry? Icon => Icons.Get("CogOutline");
 
     public override PageHelp.Topic? HelpTopic => PageHelp.Topic.Settings;
 
@@ -54,6 +57,22 @@ public sealed partial class SettingsViewModel : PageViewModel
     public IReadOnlyList<string> LanguageNames => L.Languages.Select(l => l.Name).ToList();
 
     public IReadOnlyList<int> PollingRates { get; } = [125, 250, 500, 1000];
+
+    public System.Collections.ObjectModel.ObservableCollection<ThemeOption> ThemeOptions { get; } =
+    [
+        new("system", L.T("Як у Windows"), Icons.Get("ThemeLightDark")),
+        new("light", L.T("Світла"), Icons.Get("WhiteBalanceSunny")),
+        new("dark", L.T("Темна"), Icons.Get("WeatherNight")),
+    ];
+
+    [RelayCommand]
+    private void SetTheme(ThemeOption option)
+    {
+        foreach (var o in ThemeOptions) o.IsSelected = o == option;
+        _services.Settings.Theme = option.Code;
+        Themes.Apply(option.Code);
+        Save();
+    }
 
     [ObservableProperty] private int _pollingRateHz;
     [ObservableProperty] private bool _startMinimized;
@@ -122,4 +141,13 @@ public sealed partial class SettingsViewModel : PageViewModel
             Message = L.F("Не вдалося зберегти: {0}", ex.Message);
         }
     }
+}
+
+public sealed partial class ThemeOption(string code, string name, Avalonia.Media.Geometry? icon) : ObservableObject
+{
+    public string Code { get; } = code;
+    public string Name { get; } = name;
+    public Avalonia.Media.Geometry? Icon { get; } = icon;
+
+    [ObservableProperty] private bool _isSelected;
 }

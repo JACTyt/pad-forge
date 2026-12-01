@@ -1,0 +1,294 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PadForge.App.ViewModels"
+             xmlns:c="using:PadForge.App.Controls"
+             xmlns:l="using:PadForge.App.Services"
+             x:Class="PadForge.App.Views.DeviceDetailView"
+             x:DataType="vm:DeviceDetailViewModel"
+             x:Name="Root">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:PadSnapshot">
+      <StackPanel Spacing="10">
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <c:StickView Width="110" Height="110" X="{Binding LeftX}" Y="{Binding LeftY}"
+                       Accent="{DynamicResource SystemControlHighlightAccentBrush}" Stroke="{DynamicResource TextFillColorTertiaryBrush}" />
+          <c:StickView Width="110" Height="110" X="{Binding RightX}" Y="{Binding RightY}"
+                       Accent="{DynamicResource SystemControlHighlightAccentBrush}" Stroke="{DynamicResource TextFillColorTertiaryBrush}" />
+        </StackPanel>
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+          <TextBlock Text="LT" FontSize="12" VerticalAlignment="Center" />
+          <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding LeftTrigger}" />
+          <TextBlock Grid.Row="1" Text="RT" FontSize="12" VerticalAlignment="Center" />
+          <ProgressBar Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding RightTrigger}" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Pressed}" MinHeight="26">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Classes="chip"><TextBlock Text="{Binding}" /></Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <DockPanel Margin="24,20,24,16">
+    <!-- Header -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,0,56,8">
+      <Button Classes="icon" Command="{Binding BackCommand}" ToolTip.Tip="{l:T 'Назад'}" VerticalAlignment="Center">
+        <PathIcon Data="{StaticResource Icon.ArrowLeft}" />
+      </Button>
+      <Border Grid.Column="1" Width="48" Height="48" CornerRadius="12" Margin="8,0,12,0"
+              Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+        <PathIcon Classes="big" Data="{Binding Icon}" />
+      </Border>
+      <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+        <TextBlock Classes="h1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Ellipse Classes="dot" Classes.on="{Binding IsOn}" Classes.wait="{Binding IsWaiting}" VerticalAlignment="Center" />
+          <TextBlock Classes="muted" FontSize="12" Text="{Binding Status}" />
+          <TextBlock Classes="muted" FontSize="12" Text="·" />
+          <PathIcon Width="14" Height="14" Data="{StaticResource Icon.TuneVariant}" Opacity="0.65" />
+          <TextBlock Classes="muted" FontSize="12" Text="{Binding ActiveProfile}" />
+          <Border Classes="pill accent" IsVisible="{Binding HasAuto}" Padding="6,0">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <PathIcon Width="12" Height="12" Data="{StaticResource Icon.AutoFix}" />
+              <TextBlock FontSize="11" Text="{Binding AutoExe}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+      <ToggleSwitch Grid.Column="3" VerticalAlignment="Center" OnContent="{l:T 'Емуляція'}" OffContent="{l:T 'Емуляція'}"
+                    IsChecked="{Binding IsEmulating}" />
+    </Grid>
+
+    <StackPanel DockPanel.Dock="Top" Spacing="4">
+      <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <PathIcon Width="16" Height="16" Foreground="#DC2626" Data="{StaticResource Icon.AlertCircleOutline}" />
+        <TextBlock Classes="error" Text="{Binding Error}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <PathIcon Width="16" Height="16" Foreground="#16A34A" Data="{StaticResource Icon.CheckCircle}" />
+        <TextBlock Text="{Binding Message}" />
+      </StackPanel>
+    </StackPanel>
+
+    <TabControl Classes="device" SelectedIndex="{Binding SelectedTab}">
+      <!-- Emulation -->
+      <TabItem>
+        <TabItem.Header>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{StaticResource Icon.SwapHorizontal}" />
+            <TextBlock Text="{l:T 'Емуляція'}" />
+          </StackPanel>
+        </TabItem.Header>
+        <ScrollViewer>
+          <StackPanel Spacing="16" Margin="0,12,0,0">
+            <TextBlock Classes="h2" Text="{l:T 'Емулювати як'}" />
+            <ItemsControl ItemsSource="{Binding Targets}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TargetCardViewModel">
+                  <Button Classes="option" Classes.selected="{Binding IsSelected}" Margin="0,0,12,12"
+                          Opacity="{Binding IsAvailable, Converter={x:Static l:Conv.AvailableOpacity}}"
+                          Command="{Binding #Root.((vm:DeviceDetailViewModel)DataContext).SelectTargetCommand}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Spacing="6">
+                      <c:GamepadDiagram Kind="{Binding Kind}" Width="166" Height="92" />
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                        <PathIcon Grid.Column="1" Width="16" Height="16" Foreground="{DynamicResource SystemControlHighlightAccentBrush}"
+                                  Data="{StaticResource Icon.CheckCircle}" IsVisible="{Binding IsSelected}" />
+                      </Grid>
+                      <TextBlock Classes="muted" FontSize="11" Text="{Binding Note}"
+                                 IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Classes="card" HorizontalAlignment="Left" MinWidth="420" IsVisible="{Binding !IsKeyboardMouse}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <PathIcon Data="{StaticResource Icon.EyeOffOutline}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Text="{l:T 'Приховати оригінал від ігор'}" FontWeight="SemiBold" />
+                  <TextBlock Classes="muted" FontSize="12" Text="{Binding HideHint}" />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="2" OnContent="" OffContent="" IsChecked="{Binding Hide}" IsEnabled="{Binding CanHide}" />
+              </Grid>
+            </Border>
+
+            <Border Classes="card" HorizontalAlignment="Left" IsVisible="{Binding IsKeyboardMouse}">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <PathIcon Data="{StaticResource Icon.Power}" Foreground="#DC2626" />
+                <TextBlock Text="{l:T 'Аварійне вимкнення:'}" />
+                <TextBlock FontFamily="Consolas,monospace" FontWeight="SemiBold" Text="{Binding EmergencyCombo}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Mapping -->
+      <TabItem>
+        <TabItem.Header>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{StaticResource Icon.GamepadSquareOutline}" />
+            <TextBlock Text="{l:T 'Маппінг'}" />
+          </StackPanel>
+        </TabItem.Header>
+        <Panel>
+          <ContentControl Content="{Binding Editor}" IsVisible="{Binding HasEditor}" />
+          <StackPanel IsVisible="{Binding !HasEditor}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Margin="0,48">
+            <PathIcon Classes="huge" Data="{StaticResource Icon.GamepadSquareOutline}" Opacity="0.5" HorizontalAlignment="Center" />
+            <TextBlock HorizontalAlignment="Center" Text="{l:T 'Кнопки зараз ідуть як є.'}" />
+            <Button Classes="accent" HorizontalAlignment="Center" Command="{Binding CreateProfileForDeviceCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource Icon.PencilOutline}" />
+                <TextBlock Text="{l:T 'Налаштувати маппінг'}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Panel>
+      </TabItem>
+
+      <!-- Profiles -->
+      <TabItem>
+        <TabItem.Header>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{StaticResource Icon.FileDocumentMultipleOutline}" />
+            <TextBlock Text="{l:T 'Профілі'}" />
+          </StackPanel>
+        </TabItem.Header>
+        <DockPanel Margin="0,12,0,0">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="0,0,0,8">
+            <Button Classes="icon" Command="{Binding NewProfileCommand}" ToolTip.Tip="{l:T 'Новий профіль'}">
+              <PathIcon Data="{StaticResource Icon.Plus}" />
+            </Button>
+            <Button Classes="icon" Command="{Binding ImportProfilesCommand}" ToolTip.Tip="{l:T 'Імпорт…'}">
+              <PathIcon Data="{StaticResource Icon.Import}" />
+            </Button>
+            <Button Classes="icon" Command="{Binding OpenProfilesFolderCommand}" ToolTip.Tip="{l:T 'Відкрити папку'}">
+              <PathIcon Data="{StaticResource Icon.FolderOpenOutline}" />
+            </Button>
+          </StackPanel>
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Profiles}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProfileRow">
+                  <Border Classes="card" Padding="12,8" Margin="0,0,0,8">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <Button Classes="icon" ToolTip.Tip="{l:T 'Застосувати'}"
+                              Command="{Binding #Root.((vm:DeviceDetailViewModel)DataContext).UseProfileCommand}" CommandParameter="{Binding}">
+                        <Panel>
+                          <PathIcon Data="{StaticResource Icon.CheckCircle}" Foreground="{DynamicResource SystemControlHighlightAccentBrush}"
+                                    IsVisible="{Binding IsAssigned}" />
+                          <PathIcon Data="{StaticResource Icon.CircleMedium}" Opacity="0.4" IsVisible="{Binding !IsAssigned}" />
+                        </Panel>
+                      </Button>
+                      <StackPanel Grid.Column="1" Margin="8,0" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                        <WrapPanel>
+                          <Border Classes="pill" Margin="0,0,6,0">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                              <PathIcon Width="12" Height="12" Data="{StaticResource Icon.GamepadVariantOutline}" />
+                              <TextBlock FontSize="11" Text="{Binding Target}" />
+                            </StackPanel>
+                          </Border>
+                          <Border Classes="pill accent" IsVisible="{Binding HasAuto}" ToolTip.Tip="{l:T 'Автоперемикання'}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                              <PathIcon Width="12" Height="12" Data="{StaticResource Icon.AutoFix}" />
+                              <TextBlock FontSize="11" Text="{Binding Auto}" />
+                            </StackPanel>
+                          </Border>
+                        </WrapPanel>
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                        <Button Classes="icon" ToolTip.Tip="{l:T 'Редагувати'}"
+                                Command="{Binding #Root.((vm:DeviceDetailViewModel)DataContext).EditProfileCommand}" CommandParameter="{Binding}">
+                          <PathIcon Data="{StaticResource Icon.PencilOutline}" />
+                        </Button>
+                        <Button Classes="icon" ToolTip.Tip="{l:T 'Дублювати'}" IsVisible="{Binding !IsDefault}"
+                                Command="{Binding #Root.((vm:DeviceDetailViewModel)DataContext).DuplicateProfileCommand}" CommandParameter="{Binding}">
+                          <PathIcon Data="{StaticResource Icon.ContentCopy}" />
+                        </Button>
+                        <Button Classes="icon" ToolTip.Tip="JSON" IsVisible="{Binding !IsDefault}"
+                                Command="{Binding #Root.((vm:DeviceDetailViewModel)DataContext).OpenJsonCommand}" CommandParameter="{Binding}">
+                          <PathIcon Data="{StaticResource Icon.CodeJson}" />
+                        </Button>
+                        <Button Classes="icon" ToolTip.Tip="{l:T 'Видалити'}" IsVisible="{Binding !IsDefault}"
+                                Command="{Binding #Root.((vm:DeviceDetailViewModel)DataContext).DeleteProfileCommand}" CommandParameter="{Binding}">
+                          <PathIcon Data="{StaticResource Icon.DeleteOutline}" />
+                        </Button>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+
+      <!-- Test -->
+      <TabItem>
+        <TabItem.Header>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{StaticResource Icon.Pulse}" />
+            <TextBlock Text="{l:T 'Тест'}" />
+          </StackPanel>
+        </TabItem.Header>
+        <ScrollViewer>
+          <StackPanel Spacing="12" Margin="0,12,0,0">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <Border Classes="card">
+                <StackPanel Spacing="10">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{Binding Icon}" />
+                    <TextBlock Classes="h2" Text="{l:T 'Фізичний'}" />
+                  </StackPanel>
+                  <ContentControl Content="{Binding Physical}" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="1" Classes="card">
+                <StackPanel Spacing="10">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{StaticResource Icon.SwapHorizontal}" />
+                    <TextBlock Classes="h2" Text="{l:T 'Бачить гра'}" />
+                  </StackPanel>
+                  <ContentControl Content="{Binding Virtual}" />
+                </StackPanel>
+              </Border>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{StaticResource Icon.Vibrate}" VerticalAlignment="Center" />
+              <Button Content="Low" Command="{Binding RumbleLowCommand}" ToolTip.Tip="{l:T 'Тест вібрації: низькочастотний мотор'}" />
+              <Button Content="High" Command="{Binding RumbleHighCommand}" ToolTip.Tip="{l:T 'Тест вібрації: високочастотний мотор'}" />
+              <Button Classes="icon" Command="{Binding RumbleStopCommand}" ToolTip.Tip="{l:T 'Стоп'}">
+                <PathIcon Data="{StaticResource Icon.StopCircleOutline}" />
+              </Button>
+              <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center" Text="{Binding TestStats}" Margin="8,0,0,0" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Keys (keyboard & mouse only) -->
+      <TabItem IsVisible="{Binding IsKeyboardMouse}">
+        <TabItem.Header>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{StaticResource Icon.KeyboardSettingsOutline}" />
+            <TextBlock Text="{l:T 'Клавіші'}" />
+          </StackPanel>
+        </TabItem.Header>
+        <ContentControl Content="{Binding KeyboardEditor}" />
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

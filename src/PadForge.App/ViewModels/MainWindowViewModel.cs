@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PadForge.App.Services;
 
@@ -7,6 +8,9 @@ public abstract class PageViewModel : ObservableObject
 {
     public abstract string Title { get; }
 
+    /// <summary>Sidebar icon.</summary>
+    public abstract Geometry? Icon { get; }
+
     /// <summary>Topic for the page's "?" button; null hides the button. May change with the page's state.</summary>
     public virtual PageHelp.Topic? HelpTopic => null;
 
@@ -14,7 +18,7 @@ public abstract class PageViewModel : ObservableObject
     public string HelpTitle => HelpTopic is { } t ? PageHelp.Get(t).Title : "";
     public string HelpBody => HelpTopic is { } t ? PageHelp.Get(t).Body : "";
 
-    /// <summary>Call when <see cref="HelpTopic"/> changes (e.g. an editor opened inside the page).</summary>
+    /// <summary>Call when <see cref="HelpTopic"/> changes (e.g. a sub-page or tab opened inside the page).</summary>
     protected void OnHelpTopicChanged()
     {
         OnPropertyChanged(nameof(HelpTopic));
@@ -23,12 +27,10 @@ public abstract class PageViewModel : ObservableObject
         OnPropertyChanged(nameof(HelpBody));
     }
 
-    /// <summary>Called when the page becomes visible.</summary>
     public virtual void OnActivated()
     {
     }
 
-    /// <summary>Called when another page is selected or the window closes.</summary>
     public virtual void OnDeactivated()
     {
     }
@@ -42,14 +44,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Pages =
         [
             Devices,
-            new TesterViewModel(services),
-            new ProfilesViewModel(services),
             new DriversViewModel(services),
             new SettingsViewModel(services),
             new HelpViewModel(),
         ];
 
-        // First launch: open the tutorial.
         if (!services.Settings.HelpShown)
         {
             SelectedPage = Pages[^1];

@@ -11,8 +11,7 @@
 
   <Window.DataTemplates>
     <DataTemplate DataType="vm:DevicesViewModel"><views:DevicesView /></DataTemplate>
-    <DataTemplate DataType="vm:TesterViewModel"><views:TesterView /></DataTemplate>
-    <DataTemplate DataType="vm:ProfilesViewModel"><views:ProfilesView /></DataTemplate>
+    <DataTemplate DataType="vm:DeviceDetailViewModel"><views:DeviceDetailView /></DataTemplate>
     <DataTemplate DataType="vm:DriversViewModel"><views:DriversView /></DataTemplate>
     <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
     <DataTemplate DataType="vm:ProfileEditorViewModel"><views:ProfileEditorView /></DataTemplate>
@@ -20,16 +19,23 @@
     <DataTemplate DataType="vm:KeyboardMouseEditorViewModel"><views:KeyboardMouseEditorView /></DataTemplate>
   </Window.DataTemplates>
 
-  <Grid ColumnDefinitions="220,*">
+  <Grid ColumnDefinitions="200,*">
     <Border Grid.Column="0" Background="{DynamicResource LayerFillColorDefaultBrush}"
             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
       <DockPanel Margin="12,16">
-        <TextBlock DockPanel.Dock="Top" Text="PadForge" FontSize="20" FontWeight="Bold" Margin="12,0,0,16" />
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="12,0,0,16">
+          <PathIcon Width="26" Height="26" Data="{StaticResource Icon.GamepadVariantOutline}"
+                    Foreground="{DynamicResource SystemControlHighlightAccentBrush}" />
+          <TextBlock Text="PadForge" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
+        </StackPanel>
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding Footer}" Classes="muted" Margin="12,8,0,0" FontSize="12" />
         <ListBox Classes="nav" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:PageViewModel">
-              <TextBlock Text="{Binding Title}" />
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <PathIcon Data="{Binding Icon}" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+              </StackPanel>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
@@ -43,9 +49,10 @@
       <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,22,24,0"
               Width="34" Height="34" CornerRadius="17" Padding="0"
               HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-              FontSize="16" FontWeight="Bold" Content="?"
+              Classes="icon"
               ToolTip.Tip="{l:T 'Довідка по цій сторінці'}"
               IsVisible="{Binding SelectedPage.HasHelp}">
+        <PathIcon Width="22" Height="22" Data="{StaticResource Icon.HelpCircleOutline}" />
         <Button.Flyout>
           <Flyout Placement="BottomEdgeAlignedRight">
             <ScrollViewer MaxWidth="460" MaxHeight="520">

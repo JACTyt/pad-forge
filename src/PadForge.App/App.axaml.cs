@@ -34,6 +34,7 @@ public sealed class App : Application
             var paths = AppPaths.Current;
             L.SetLanguage(new SettingsStore(paths).Load().Language);
             _services = AppServices.Create(paths);
+            Themes.Apply(_services.Settings.Theme);
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             desktop.ShutdownRequested += (_, _) => _services?.Dispose();
 

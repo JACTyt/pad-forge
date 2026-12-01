@@ -33,7 +33,7 @@ public static class EngineFactory
             }
         }
 
-        var engine = new EmulationEngine(inputs, [new ViGEmBackend()], pollingRateHz, hider);
+        var engine = new EmulationEngine(inputs, [new ViGEmBackend(), new ViiperBackend()], pollingRateHz, hider);
         engineRef = engine;
         return engine;
     }
