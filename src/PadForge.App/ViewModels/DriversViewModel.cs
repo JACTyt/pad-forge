@@ -1,0 +1,65 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PadForge.App.Services;
+
+namespace PadForge.App.ViewModels;
+
+public sealed record DriverStatus(string Name, string Purpose, bool IsOk, string State, string DownloadUrl);
+
+public sealed partial class DriversViewModel(AppServices services) : PageViewModel
+{
+    public override string Title => L.T("Драйвери");
+
+    public override PageHelp.Topic? HelpTopic => PageHelp.Topic.Drivers;
+
+    public ObservableCollection<DriverStatus> Drivers { get; } = [];
+    public ObservableCollection<string> HiddenDevices { get; } = [];
+
+    [ObservableProperty]
+    private string? _message;
+
+    public override void OnActivated() => Refresh();
+
+    [RelayCommand]
+    private void Refresh()
+    {
+        Drivers.Clear();
+        HiddenDevices.Clear();
+        try
+        {
+            var status = services.Host.GetStatus();
+            foreach (var b in status.Backends)
+            {
+                Drivers.Add(new DriverStatus(b.Name, L.T("Віртуальні Xbox 360 і DualShock 4"),
+                    b.UnavailableReason is null, b.UnavailableReason ?? L.T("Встановлено, працює"),
+                    "https://github.com/nefarius/ViGEmBus/releases"));
+            }
+            Drivers.Add(new DriverStatus("HidHide", L.T("Приховування фізичного контролера від ігор"),
+                status.HidHideAvailable, status.HidHideAvailable ? L.T("Встановлено, працює") : L.T("Не встановлено"),
+                "https://github.com/nefarius/HidHide/releases"));
+            foreach (var id in status.HiddenDevices) HiddenDevices.Add(id);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Message = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void Download(DriverStatus driver) => Shell.Open(driver.DownloadUrl);
+
+    [RelayCommand]
+    private void RestoreHidden()
+    {
+        try
+        {
+            Message = services.Host.RestoreHiddenDevices() ?? L.T("Усі пристрої, приховані PadForge, знову видимі.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            Message = ex.Message;
+        }
+        Refresh();
+    }
+}

@@ -6,14 +6,18 @@ namespace PadForge.Engine;
 
 /// <param name="Id">Stable id: "xinput:0", "dinput:{instance-guid}".</param>
 /// <param name="Api">"xinput", "dinput", "hid".</param>
+/// <param name="InstanceId">PnP device instance id (e.g. <c>HID\VID_054C&amp;PID_09CC\...</c>) used for hiding; null if unknown.</param>
 public sealed record InputDeviceInfo(
     string Id,
     string Name,
     string Api,
     ushort? Vid,
     ushort? Pid,
-    FeedbackCapabilities Feedback)
+    FeedbackCapabilities Feedback,
+    string? InstanceId = null)
 {
+    public bool CanHide => InstanceId is not null;
+
     public bool Matches(DeviceMatch m) =>
         (m.Api is null || string.Equals(m.Api, Api, StringComparison.OrdinalIgnoreCase))
         && (m.Vid is null || (Vid is { } v && Convert.ToUInt16(m.Vid, 16) == v))

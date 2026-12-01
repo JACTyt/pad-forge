@@ -11,13 +11,8 @@ using PadForge.Engine.Runtime;
 Console.OutputEncoding = Encoding.UTF8;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 
-EmulationEngine? engineRef = null;
-var inputs = new InputRegistry([
-    new XInputProvider(() => engineRef?.VirtualXInputSlots ?? new HashSet<int>()),
-    new DirectInputProvider(),
-]);
-var engine = new EmulationEngine(inputs, [new ViGEmBackend()]);
-engineRef = engine;
+var engine = EngineFactory.CreateDefault(AppPaths.Current);
+var inputs = engine.Inputs;
 
 try
 {
@@ -27,6 +22,7 @@ try
         "monitor" when args.Length >= 2 => Monitor(args[1]),
         "run" when args.Length >= 2 => Run(args[1], args[2..]),
         "profiles" => Profiles(),
+        "restore-hidden" => RestoreHidden(),
         _ => Usage(),
     };
 }
@@ -52,7 +48,9 @@ int Usage()
               --target xbox360|ds4                        (default: xbox360, or the profile's target)
               --profile <file.json>                       mapping profile
               --hz <60..1000>                             polling rate (default 1000)
+              --hide                                      hide the physical device from games (HidHide)
           padforge-cli profiles                           list profiles in the data folder
+          padforge-cli restore-hidden                     unhide every device PadForge has hidden
 
         <device> is the number from `list` or an id such as xinput:0.
         """);
@@ -64,6 +62,8 @@ int List()
     Console.WriteLine("Output backends:");
     foreach (var b in engine.Backends)
         Console.WriteLine($"  {b.Name,-10} {b.UnavailableReason ?? "available"}");
+    Console.WriteLine();
+    Console.WriteLine($"Device hiding (HidHide): {(engine.Hider?.IsAvailable == true ? "available" : "not installed")}");
 
     Console.WriteLine();
     Console.WriteLine("Input devices:");
@@ -73,7 +73,7 @@ int List()
     {
         var d = devices[i];
         Console.WriteLine($"  [{i + 1}] {d.Api,-7} {d.VidPid}  {d.Name}");
-        Console.WriteLine($"       {d.Id}");
+        Console.WriteLine($"       {d.Id}{(d.InstanceId is { } iid ? $"   ({iid})" : "")}");
     }
     return 0;
 }
@@ -119,34 +119,38 @@ int Run(string deviceArg, string[] options)
     var id = ResolveDevice(deviceArg);
     var profile = new Profile { Name = "CLI" };
     VirtualPadKind? targetOverride = null;
+    var hide = false;
 
     for (var i = 0; i < options.Length; i++)
     {
-        var value = i + 1 < options.Length ? options[i + 1] : throw new ArgumentException($"{options[i]} needs a value.");
-        switch (options[i])
+        var option = options[i];
+        string Value() => i + 1 < options.Length ? options[++i] : throw new ArgumentException($"{option} needs a value.");
+        switch (option)
         {
             case "--profile":
-                profile = ProfileSerializer.Deserialize(File.ReadAllText(value));
-                i++;
+                profile = ProfileSerializer.Deserialize(File.ReadAllText(Value()));
                 break;
             case "--target":
-                targetOverride = value.ToLowerInvariant() switch
+                var target = Value();
+                targetOverride = target.ToLowerInvariant() switch
                 {
                     "xbox360" or "x360" => VirtualPadKind.Xbox360,
                     "ds4" or "dualshock4" => VirtualPadKind.DualShock4,
-                    _ => throw new ArgumentException($"Unsupported target '{value}'. Use xbox360 or ds4."),
+                    _ => throw new ArgumentException($"Unsupported target '{target}'. Use xbox360 or ds4."),
                 };
-                i++;
                 break;
             case "--hz":
-                engine.PollingRateHz = int.Parse(value, CultureInfo.InvariantCulture);
-                i++;
+                engine.PollingRateHz = int.Parse(Value(), CultureInfo.InvariantCulture);
+                break;
+            case "--hide":
+                hide = true;
                 break;
             default:
-                throw new ArgumentException($"Unknown option '{options[i]}'.");
+                throw new ArgumentException($"Unknown option '{option}'.");
         }
     }
     if (targetOverride is { } t) profile.Target = t;
+    if (hide) profile.HideSource = true;
 
     var session = engine.StartSession(id, CompiledProfile.Compile(profile));
     engine.Start();
@@ -163,6 +167,8 @@ int Run(string deviceArg, string[] options)
                       $"   profile: {profile.Name}   — Ctrl+C to stop");
         sb.AppendLine($"status: {s.Status,-16} loop: {engine.MeasuredHz,7:F1} Hz   frames: {s.Frames,-10} submits: {s.Submits,-10}");
         sb.AppendLine($"mapping latency: last {s.LastLatencyMs:F3} ms, max {s.MaxLatencyMs:F3} ms");
+        sb.AppendLine(session.HiddenInstanceId is { } hidden ? $"hidden from games: {hidden}"
+            : session.HideWarning is { } warn ? $"not hidden: {warn}" : "physical device visible to games");
         var fb = s.LastFeedback;
         sb.AppendLine($"feedback → device: low {fb.LowFreq:F2} high {fb.HighFreq:F2} lightbar {fb.Lightbar?.ToString() ?? "-"}      ");
         sb.AppendLine();
@@ -177,6 +183,17 @@ int Run(string deviceArg, string[] options)
     engine.Stop();
     engine.StopSession(session);
     return 0;
+}
+
+int RestoreHidden()
+{
+    if (engine.RestoreHiddenDevices(out var error))
+    {
+        Console.WriteLine("All devices hidden by PadForge are visible again.");
+        return 0;
+    }
+    Console.Error.WriteLine($"error: {error}");
+    return 1;
 }
 
 int Profiles()

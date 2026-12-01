@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PadForge.App.ViewModels"
+             xmlns:l="using:PadForge.App.Services"
+             x:Class="PadForge.App.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="32,24" Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
+      <TextBlock Classes="h1" Text="{l:T 'Налаштування'}" />
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="{l:T 'Мова / Language'}" />
+          <ComboBox ItemsSource="{Binding LanguageNames}" SelectedItem="{Binding LanguageName}" MinWidth="200" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="{l:T 'Запуск і трей'}" />
+          <CheckBox Content="{l:T 'Запускати разом з Windows'}" IsChecked="{Binding AutoStart}" />
+          <CheckBox Content="{l:T 'Запускати згорнутим у трей'}" IsChecked="{Binding StartMinimized}" />
+          <CheckBox Content="{l:T 'Закриття вікна згортає в трей (емуляція продовжується)'}" IsChecked="{Binding CloseToTray}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="{l:T 'Продуктивність'}" />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <TextBlock Text="{l:T 'Частота опитування'}" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding PollingRates}" SelectedItem="{Binding PollingRateHz}" MinWidth="120">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="x:Int32">
+                  <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Text="{Binding}" /><TextBlock Text="{l:T 'Гц'}" /></StackPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <TextBlock Classes="muted" FontSize="12" Text="{l:T '1000 Гц — мінімальна затримка; менша частота економить CPU.'}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="{l:T 'Дані'}" />
+          <TextBlock Classes="muted" Text="{Binding Mode}" />
+          <TextBlock FontFamily="Consolas,monospace" FontSize="12" Text="{Binding DataDirectory}" />
+          <Button Content="{l:T 'Відкрити папку даних'}" Command="{Binding OpenDataFolderCommand}" />
+        </StackPanel>
+      </Border>
+
+      <TextBlock Classes="error" Text="{Binding Message}"
+                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -61,6 +61,12 @@ public sealed class EmulationSession : IDisposable
     }
 
     public string SourceId { get; }
+
+    /// <summary>Instance id hidden via HidHide for this session, if any.</summary>
+    public string? HiddenInstanceId { get; internal set; }
+
+    /// <summary>Why <c>hideSource</c> could not be honored, if it couldn't.</summary>
+    public string? HideWarning { get; internal set; }
     public IVirtualPad VirtualPad => _virtual;
     public InputDeviceInfo? Device => _input?.Info;
     public CompiledProfile Profile => _profile;
@@ -137,6 +143,13 @@ public sealed class EmulationSession : IDisposable
             _lastFeedback = cmd;
             input.SetFeedback(cmd);
         }
+    }
+
+    /// <summary>Sends feedback straight to the physical device (tester). Guarded by the rumble watchdog.</summary>
+    public void SendTestFeedback(in FeedbackCommand cmd)
+    {
+        lock (_inputLock) _watchdog.OnFeedback(cmd, Stopwatch.GetElapsedTime(0));
+        SendToDevice(cmd);
     }
 
     private void SendToDevice(in FeedbackCommand cmd)

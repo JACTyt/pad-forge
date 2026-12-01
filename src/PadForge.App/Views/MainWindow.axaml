@@ -1,0 +1,62 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PadForge.App.ViewModels"
+        xmlns:views="using:PadForge.App.Views"
+        xmlns:l="using:PadForge.App.Services"
+        x:Class="PadForge.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="PadForge"
+        Width="1040" Height="700" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.DataTemplates>
+    <DataTemplate DataType="vm:DevicesViewModel"><views:DevicesView /></DataTemplate>
+    <DataTemplate DataType="vm:TesterViewModel"><views:TesterView /></DataTemplate>
+    <DataTemplate DataType="vm:ProfilesViewModel"><views:ProfilesView /></DataTemplate>
+    <DataTemplate DataType="vm:DriversViewModel"><views:DriversView /></DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
+    <DataTemplate DataType="vm:ProfileEditorViewModel"><views:ProfileEditorView /></DataTemplate>
+    <DataTemplate DataType="vm:HelpViewModel"><views:HelpView /></DataTemplate>
+    <DataTemplate DataType="vm:KeyboardMouseEditorViewModel"><views:KeyboardMouseEditorView /></DataTemplate>
+  </Window.DataTemplates>
+
+  <Grid ColumnDefinitions="220,*">
+    <Border Grid.Column="0" Background="{DynamicResource LayerFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="12,16">
+        <TextBlock DockPanel.Dock="Top" Text="PadForge" FontSize="20" FontWeight="Bold" Margin="12,0,0,16" />
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Footer}" Classes="muted" Margin="12,8,0,0" FontSize="12" />
+        <ListBox Classes="nav" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PageViewModel">
+              <TextBlock Text="{Binding Title}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <Panel Grid.Column="1">
+      <ContentControl Content="{Binding SelectedPage}" />
+
+      <!-- Contextual help for the current page (and for an editor open inside it). -->
+      <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,22,24,0"
+              Width="34" Height="34" CornerRadius="17" Padding="0"
+              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+              FontSize="16" FontWeight="Bold" Content="?"
+              ToolTip.Tip="{l:T 'Довідка по цій сторінці'}"
+              IsVisible="{Binding SelectedPage.HasHelp}">
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedRight">
+            <ScrollViewer MaxWidth="460" MaxHeight="520">
+              <StackPanel Spacing="8" Margin="4" MaxWidth="440">
+                <TextBlock Classes="h2" Text="{Binding SelectedPage.HelpTitle}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SelectedPage.HelpBody}" TextWrapping="Wrap" LineHeight="21" />
+              </StackPanel>
+            </ScrollViewer>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+    </Panel>
+  </Grid>
+</Window>

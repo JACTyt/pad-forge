@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PadForge.App.ViewModels"
+             xmlns:l="using:PadForge.App.Services"
+             x:Class="PadForge.App.Views.HelpView"
+             x:DataType="vm:HelpViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="32,24" Spacing="12" MaxWidth="820" HorizontalAlignment="Left">
+      <TextBlock Classes="h1" Text="{Binding Title}" />
+      <ItemsControl ItemsSource="{Binding Sections}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:HelpSection">
+            <Border Classes="card">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="h2" Text="{Binding Title}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Body}" TextWrapping="Wrap" LineHeight="22" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

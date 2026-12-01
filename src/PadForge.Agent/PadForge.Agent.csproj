@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- WinExe: no console window; the agent runs in the background of the user session. -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>PadForge.Agent</AssemblyName>
+    <RootNamespace>PadForge.Agent</RootNamespace>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PadForge.Engine\PadForge.Engine.csproj" />
+    <ProjectReference Include="..\PadForge.Ipc\PadForge.Ipc.csproj" />
+  </ItemGroup>
+</Project>

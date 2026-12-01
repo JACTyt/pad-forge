@@ -153,6 +153,69 @@ public readonly record struct ControlRef(ControlKind Kind, byte Index, AxisHalf 
     public static ControlRef Parse(string text) =>
         TryParse(text, out var c) ? c : throw new FormatException($"Unknown control '{text}'.");
 
+    /// <summary>Canonical profile name; <see cref="Parse"/> round-trips it. Macros return "macro".</summary>
+    public string ToName() => Kind switch
+    {
+        ControlKind.Button => (PadButton)Index switch
+        {
+            PadButton.South => "a",
+            PadButton.East => "b",
+            PadButton.West => "x",
+            PadButton.North => "y",
+            PadButton.LeftShoulder => "lb",
+            PadButton.RightShoulder => "rb",
+            PadButton.Back => "back",
+            PadButton.Start => "start",
+            PadButton.LeftStick => "ls",
+            PadButton.RightStick => "rs",
+            PadButton.Guide => "guide",
+            PadButton.DpadUp => "dpad_up",
+            PadButton.DpadDown => "dpad_down",
+            PadButton.DpadLeft => "dpad_left",
+            PadButton.DpadRight => "dpad_right",
+            PadButton.Touchpad => "touchpad",
+            PadButton.Misc => "misc",
+            PadButton.Paddle1 => "paddle1",
+            PadButton.Paddle2 => "paddle2",
+            PadButton.Paddle3 => "paddle3",
+            PadButton.Paddle4 => "paddle4",
+            _ => "button" + Index,
+        },
+        ControlKind.Axis => (PadAxis)Index switch
+        {
+            PadAxis.LeftX => "lx",
+            PadAxis.LeftY => "ly",
+            PadAxis.RightX => "rx",
+            PadAxis.RightY => "ry",
+            _ => "aux" + (Index - (int)PadAxis.Aux0),
+        } + Half switch
+        {
+            AxisHalf.Positive => "+",
+            AxisHalf.Negative => "-",
+            AxisHalf.Unipolar => "~",
+            _ => "",
+        },
+        ControlKind.Trigger => Index == 0 ? "lt" : "rt",
+        ControlKind.Macro => "macro",
+        _ => "none",
+    };
+
+    /// <summary>Every parseable control except macros and none: buttons, axes (full, halves, unipolar), triggers.</summary>
+    public static IReadOnlyList<ControlRef> All { get; } = BuildAll();
+
+    private static ControlRef[] BuildAll()
+    {
+        var list = new List<ControlRef>();
+        for (var i = 0; i < PadState.ButtonCount; i++) list.Add(new ControlRef(ControlKind.Button, (byte)i));
+        list.Add(Trigger(PadTrigger.Left));
+        list.Add(Trigger(PadTrigger.Right));
+        for (var i = 0; i < PadState.AxisCount; i++)
+        {
+            foreach (var half in Enum.GetValues<AxisHalf>()) list.Add(new ControlRef(ControlKind.Axis, (byte)i, half));
+        }
+        return list.ToArray();
+    }
+
     [ExcludeFromCodeCoverage]
     public override string ToString() => Kind switch
     {

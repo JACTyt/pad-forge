@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PadForge.App.ViewModels"
+             xmlns:l="using:PadForge.App.Services"
+             x:Class="PadForge.App.Views.DevicesView"
+             x:DataType="vm:DevicesViewModel">
+  <Panel>
+    <ContentControl Content="{Binding KeyboardEditor}" IsVisible="{Binding IsEditingKeyboard}" />
+    <ScrollViewer IsVisible="{Binding !IsEditingKeyboard}">
+      <StackPanel Margin="32,24" Spacing="12">
+        <TextBlock Classes="h1" Text="{l:T 'Пристрої'}" />
+        <TextBlock Classes="muted" Text="{l:T 'Оберіть, яким контролером пристрій має бути для ігор, і ввімкніть емуляцію. Вибір запам’ятовується: наступного разу емуляція стартує сама. Не зрозуміло? Див. «Довідка».'}" />
+
+        <Border Classes="card" IsVisible="{Binding HostWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="warn" Text="{Binding HostWarning}" />
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding BackendWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="warn" Text="{Binding BackendWarning}" />
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding IsEmpty}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="h2" Text="{l:T 'Контролерів не знайдено'}" />
+            <TextBlock Classes="muted" Text="{l:T 'Підключіть геймпад через USB або Bluetooth — список оновлюється автоматично. Або використайте клавіатуру й мишу нижче.'}" />
+          </StackPanel>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Devices}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DeviceCardViewModel">
+              <Border Classes="card">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                  <StackPanel Grid.Column="0" Grid.Row="0" Spacing="2">
+                    <TextBlock Classes="h2" Text="{Binding Name}" />
+                    <TextBlock Classes="muted" Text="{Binding Subtitle}" FontSize="12" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" Grid.Row="0" VerticalAlignment="Top"
+                                OnContent="{l:T 'Емуляція'}" OffContent="{l:T 'Емуляція'}"
+                                IsChecked="{Binding IsEmulating}" />
+
+                  <TextBlock Grid.ColumnSpan="2" Grid.Row="1" Classes="warn" FontSize="12" Margin="0,8,0,0"
+                             Text="{Binding DuplicateHint}"
+                             IsVisible="{Binding DuplicateHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                  <WrapPanel Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="2" Margin="0,12,0,0">
+                    <StackPanel Margin="0,0,24,8" Spacing="4" Width="230">
+                      <TextBlock Text="{l:T 'Емулювати як'}" FontSize="12" FontWeight="SemiBold" />
+                      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}" />
+                      <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                                 Text="{l:T 'Яким контролером PadForge представиться грі.'}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,24,8" Spacing="4" Width="270">
+                      <TextBlock Text="{l:T 'Профіль'}" FontSize="12" FontWeight="SemiBold" />
+                      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding ProfileOptions}" SelectedItem="{Binding SelectedProfile}" />
+                      <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                                 Text="{l:T 'Що яка кнопка робить: перепризначення, deadzone, криві (екран «Профілі»).'}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,24,8" Spacing="4" Width="280">
+                      <CheckBox Content="{l:T 'Приховати оригінал від ігор'}" IsChecked="{Binding Hide}" IsEnabled="{Binding CanHide}" />
+                      <TextBlock Classes="muted" FontSize="11" Text="{Binding HideHint}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Margin="0,0,24,8" VerticalAlignment="Top" Content="{l:T 'Клавіші…'}"
+                            IsVisible="{Binding IsKeyboardMouse}" Command="{Binding OpenKeyboardEditorCommand}" />
+                  </WrapPanel>
+
+                  <TextBlock Grid.ColumnSpan="2" Grid.Row="3" Text="{Binding Status}" FontSize="12" Margin="0,4,0,0" />
+                  <TextBlock Grid.ColumnSpan="2" Grid.Row="4" Text="{Binding ProfileStatus}" FontSize="12" Classes="muted"
+                             IsVisible="{Binding ProfileStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock Grid.ColumnSpan="2" Grid.Row="5" Classes="error" FontSize="12" Margin="0,4,0,0"
+                             Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </Panel>
+</UserControl>

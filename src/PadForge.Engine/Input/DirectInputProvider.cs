@@ -1,5 +1,6 @@
 using PadForge.Core;
 using PadForge.Core.Feedback;
+using PadForge.Engine.Hiding;
 using SharpGen.Runtime;
 using Vortice.DirectInput;
 
@@ -20,7 +21,18 @@ public sealed class DirectInputProvider : IInputProvider
 
     public IReadOnlyList<InputDeviceInfo> Enumerate() =>
         _dinput.GetDevices(DeviceClass.GameControl, DeviceEnumerationFlags.AttachedOnly)
-            .Select(Describe)
+            .Select(d =>
+            {
+                try
+                {
+                    using var device = _dinput.CreateDevice(d.InstanceGuid);
+                    return Describe(d, device);
+                }
+                catch (SharpGenException)
+                {
+                    return Describe(d, null);
+                }
+            })
             .ToList();
 
     public IInputDevice? Open(string id)
@@ -37,8 +49,16 @@ public sealed class DirectInputProvider : IInputProvider
         {
             device.SetDataFormat<RawJoystickState>().CheckError();
             device.SetCooperativeLevel(IntPtr.Zero, CooperativeLevel.Background | CooperativeLevel.NonExclusive);
+            try
+            {
+                device.Properties.Range = new InputRange(0, 65535);
+            }
+            catch (SharpGenException)
+            {
+                // Some drivers reject range changes; Norm() then assumes the default 0..65535.
+            }
             device.Acquire().CheckError();
-            return new DirectInputDevice(Describe(instance), device);
+            return new DirectInputDevice(Describe(instance, device), device);
         }
         catch (SharpGenException)
         {
@@ -47,11 +67,23 @@ public sealed class DirectInputProvider : IInputProvider
         }
     }
 
-    private static InputDeviceInfo Describe(DeviceInstance d)
+    private static InputDeviceInfo Describe(DeviceInstance d, IDirectInputDevice8? device)
     {
         var (vid, pid) = ParseProductGuid(d.ProductGuid);
+        string? instanceId = null;
+        if (device is not null)
+        {
+            try
+            {
+                instanceId = DeviceInstanceId.FromInterfacePath(device.Properties.InterfacePath);
+            }
+            catch (SharpGenException)
+            {
+                // Non-HID DirectInput devices have no interface path: they cannot be hidden.
+            }
+        }
         return new InputDeviceInfo(Prefix + d.InstanceGuid.ToString("D"), d.InstanceName.TrimEnd('\0'), "dinput",
-            vid, pid, FeedbackCapabilities.None);
+            vid, pid, FeedbackCapabilities.None, instanceId);
     }
 
     /// <summary>HID product GUIDs are {PIDVID-0000-0000-0000-504944564944} ("PIDVID").</summary>

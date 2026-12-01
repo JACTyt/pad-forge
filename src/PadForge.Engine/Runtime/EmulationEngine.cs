@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using PadForge.Core.Mapping;
+using PadForge.Engine.Hiding;
 
 namespace PadForge.Engine.Runtime;
 
@@ -17,11 +18,46 @@ public sealed class EmulationEngine : IDisposable
     private volatile bool _running;
     private double _measuredHz;
 
-    public EmulationEngine(InputRegistry inputs, IEnumerable<IOutputBackend> backends, int pollingRateHz = 1000)
+    private readonly DeviceHider? _hider;
+
+    public EmulationEngine(InputRegistry inputs, IEnumerable<IOutputBackend> backends, int pollingRateHz = 1000,
+        DeviceHider? hider = null)
     {
         _inputs = inputs;
         _backends = backends.ToArray();
+        _hider = hider;
         PollingRateHz = pollingRateHz;
+        // Crash recovery: revert hiding left over from a previous run.
+        TryHider(h => h.RestoreAll(), out _);
+    }
+
+    public DeviceHider? Hider => _hider;
+
+    private bool TryHider(Action<DeviceHider> action, out string? error)
+    {
+        error = null;
+        if (_hider is null)
+        {
+            error = "Device hiding is not configured.";
+            return false;
+        }
+        try
+        {
+            if (!_hider.IsAvailable)
+            {
+                error = "HidHide driver is not installed.";
+                return false;
+            }
+            action(_hider);
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException
+                                       or UnauthorizedAccessException or InvalidOperationException)
+        {
+            error = $"HidHide: {ex.Message}";
+            Trace.TraceWarning($"PadForge: {error}");
+            return false;
+        }
     }
 
     public int PollingRateHz
@@ -59,8 +95,21 @@ public sealed class EmulationEngine : IDisposable
             return d ?? _inputs.Open(sourceId);
         }, backend.Create(target), profile);
 
+        if (profile.Profile.HideSource) Hide(session, probe.Info);
+
         lock (_sessionsLock) _sessions = [.. _sessions, session];
         return session;
+    }
+
+    private void Hide(EmulationSession session, InputDeviceInfo info)
+    {
+        if (info.InstanceId is not { } instanceId)
+        {
+            session.HideWarning = $"{info.Api} device cannot be hidden yet.";
+            return;
+        }
+        if (TryHider(h => h.Hide(instanceId), out var error)) session.HiddenInstanceId = instanceId;
+        else session.HideWarning = error;
     }
 
     public void StopSession(EmulationSession session)
@@ -70,6 +119,19 @@ public sealed class EmulationEngine : IDisposable
             _sessions = _sessions.Where(s => s != session).ToArray();
             session.Dispose();
         }
+        if (session.HiddenInstanceId is { } id && _sessions.All(s => s.HiddenInstanceId != id))
+            TryHider(h => h.Unhide(id), out _);
+    }
+
+    /// <summary>Emergency recovery: unhide every device PadForge has hidden.</summary>
+    public bool RestoreHiddenDevices(out string? error)
+    {
+        var ok = TryHider(h => h.RestoreAll(), out error);
+        if (ok)
+        {
+            foreach (var s in _sessions) s.HiddenInstanceId = null;
+        }
+        return ok;
     }
 
     public void Start()
@@ -145,6 +207,7 @@ public sealed class EmulationEngine : IDisposable
             foreach (var s in _sessions) s.Dispose();
             _sessions = [];
         }
+        TryHider(h => h.RestoreAll(), out _);
         foreach (var b in _backends) b.Dispose();
         _inputs.Dispose();
     }

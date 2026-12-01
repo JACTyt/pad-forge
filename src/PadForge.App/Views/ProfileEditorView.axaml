@@ -1,0 +1,306 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PadForge.App.ViewModels"
+             xmlns:l="using:PadForge.App.Services"
+             xmlns:c="using:PadForge.App.Controls"
+             x:Class="PadForge.App.Views.ProfileEditorView"
+             x:DataType="vm:ProfileEditorViewModel"
+             x:Name="Root">
+  <UserControl.Styles>
+    <Style Selector="Button.padkey">
+      <Setter Property="Width" Value="64" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Padding" Value="2" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.padkey.wide">
+      <Setter Property="Width" Value="120" />
+    </Style>
+    <Style Selector="Button.padkey.remapped">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+    </Style>
+    <Style Selector="Button.padkey.selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="BorderThickness" Value="3" />
+    </Style>
+    <Style Selector="Button.padkey.active">
+      <Setter Property="Background" Value="#4016A34A" />
+    </Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="FontFamily" Value="Consolas,monospace" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="MinWidth" Value="40" />
+    </Style>
+  </UserControl.Styles>
+
+  <DockPanel Margin="32,24">
+    <!-- Header -->
+    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="h1" Text="{l:T 'Редактор профілю'}" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,0,48,0">
+          <Button Content="{l:T 'Зберегти'}" Classes="accent" Command="{Binding SaveCommand}" />
+          <Button Content="{l:T 'Скасувати'}" Command="{Binding CancelCommand}" />
+        </StackPanel>
+      </Grid>
+      <WrapPanel>
+        <StackPanel Margin="0,0,16,8" Spacing="4">
+          <TextBlock Text="{l:T 'Назва'}" FontSize="12" />
+          <TextBox Text="{Binding Name}" MinWidth="280" />
+        </StackPanel>
+        <StackPanel Margin="0,0,16,8" Spacing="4">
+          <TextBlock Text="{l:T 'Цільовий контролер'}" FontSize="12" />
+          <ComboBox ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}" MinWidth="200" />
+        </StackPanel>
+        <CheckBox Margin="0,20,16,8" Content="{l:T 'Приховувати оригінал'}" IsChecked="{Binding HideSource}" />
+      </WrapPanel>
+      <TextBlock Classes="muted" FontSize="12" Text="{Binding FileLabel}" />
+      <TextBlock Classes="error" Text="{Binding Error}"
+                 IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
+
+    <TabControl>
+      <!-- Buttons -->
+      <TabItem Header="{l:T 'Кнопки й осі'}">
+        <ScrollViewer>
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24" Margin="0,12,0,0">
+            <StackPanel Spacing="12">
+              <Panel Width="540" Height="300">
+                <c:GamepadDiagram Kind="{Binding SelectedTarget.Kind}"
+                                   Body="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                                   Stroke="{DynamicResource TextFillColorTertiaryBrush}"
+                                   Accent="{DynamicResource SystemControlHighlightAccentBrush}" />
+                <ItemsControl ItemsSource="{Binding Buttons}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.Styles>
+                    <Style Selector="ContentPresenter" x:DataType="vm:BindingItemViewModel">
+                      <Setter Property="Canvas.Left" Value="{Binding X}" />
+                      <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                    </Style>
+                  </ItemsControl.Styles>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BindingItemViewModel">
+                      <Button Classes="padkey"
+                              Classes.selected="{Binding IsSelected}"
+                              Classes.remapped="{Binding IsRemapped}"
+                              Classes.active="{Binding IsActive}"
+                              Command="{Binding #Root.((vm:ProfileEditorViewModel)DataContext).SelectCommand}"
+                              CommandParameter="{Binding}">
+                        <StackPanel>
+                          <TextBlock Text="{Binding Label}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                          <TextBlock Text="{Binding SourceShort}" FontSize="10" Opacity="0.7" HorizontalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Panel>
+
+              <ItemsControl ItemsSource="{Binding Analogs}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:BindingItemViewModel">
+                    <Button Classes="padkey wide" Margin="0,0,8,8"
+                            Classes.selected="{Binding IsSelected}"
+                            Classes.remapped="{Binding IsRemapped}"
+                            Command="{Binding #Root.((vm:ProfileEditorViewModel)DataContext).SelectCommand}"
+                            CommandParameter="{Binding}">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding SourceShort}" FontSize="10" Opacity="0.7" HorizontalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="{l:T 'Скинути все до прямого маппінгу'}" Command="{Binding ResetAllCommand}" />
+              </StackPanel>
+              <TextBlock Classes="muted" FontSize="12" Text="{Binding AdvancedInfo}" MaxWidth="540"
+                         IsVisible="{Binding HasAdvancedInfo}" />
+            </StackPanel>
+
+            <!-- Side panel -->
+            <StackPanel Grid.Column="1" Spacing="12" MinWidth="260">
+              <Border Classes="card">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="h2" Text="{l:T 'Навчання'}" />
+                  <TextBlock FontSize="12" Text="{l:T 'Фізичний контролер'}" />
+                  <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" HorizontalAlignment="Stretch" />
+                  <TextBlock Classes="muted" FontSize="12" Text="{Binding LearnStatus}" />
+                </StackPanel>
+              </Border>
+
+              <Border Classes="card" IsVisible="{Binding HasSelection}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Text="{Binding Selected.TargetTitle}" />
+                  <TextBlock FontSize="12" Text="{l:T 'Джерело (фізичний контрол)'}" />
+                  <ComboBox ItemsSource="{Binding SourceOptions}" SelectedItem="{Binding Selected.Source}"
+                            HorizontalAlignment="Stretch" MaxDropDownHeight="400" />
+                  <Button Content="{l:T 'Навчити (натисни на контролері)'}" Command="{Binding LearnCommand}" HorizontalAlignment="Stretch" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{l:T 'Поріг'}" FontSize="12" VerticalAlignment="Center" />
+                    <Slider Minimum="0" Maximum="1" Width="140" Value="{Binding Selected.ThresholdValue}" />
+                    <TextBlock Classes="value" Text="{Binding Selected.ThresholdValue, StringFormat='{}{0:0.00}'}" />
+                  </StackPanel>
+                  <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                             Text="{l:T 'Аналог → кнопка: поріг натискання (0 = типово 0.5). Аналог → аналог: значення нижче порогу обнуляються.'}" />
+                  <CheckBox Content="{l:T 'Інвертувати'}" IsChecked="{Binding Selected.Invert}" />
+                  <Button Content="{l:T 'Скинути цей контрол'}" Command="{Binding ResetSelectedCommand}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Sticks & triggers -->
+      <TabItem Header="{l:T 'Стіки й тригери'}">
+        <ScrollViewer>
+          <StackPanel Spacing="12" Margin="0,12,0,0">
+            <WrapPanel>
+              <ContentControl Content="{Binding LeftStick}" Margin="0,0,12,12" />
+              <ContentControl Content="{Binding RightStick}" Margin="0,0,12,12" />
+            </WrapPanel>
+
+            <Border Classes="card" HorizontalAlignment="Left">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="{l:T 'Тригери'}" />
+                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                  <TextBlock Text="{l:T 'Лівий: deadzone'}" VerticalAlignment="Center" />
+                  <Slider Grid.Column="1" Minimum="0" Maximum="0.5" Width="180" Value="{Binding LeftTriggerDeadzone}" />
+                  <TextBlock Grid.Column="2" Classes="value" Text="{Binding LeftTriggerDeadzone, StringFormat='{}{0:0.00}'}" />
+                  <c:CurveGraph Grid.Column="3" Grid.RowSpan="2" Width="100" Height="100"
+                                Deadzone="{Binding LeftTriggerDeadzone}" Input="{Binding LiveLeftTrigger}"
+                                Accent="{DynamicResource SystemControlHighlightAccentBrush}"
+                                Stroke="{DynamicResource TextFillColorTertiaryBrush}" />
+                  <TextBlock Grid.Row="1" Text="{l:T 'Правий: deadzone'}" VerticalAlignment="Center" />
+                  <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="0.5" Width="180" Value="{Binding RightTriggerDeadzone}" />
+                  <TextBlock Grid.Row="1" Grid.Column="2" Classes="value" Text="{Binding RightTriggerDeadzone, StringFormat='{}{0:0.00}'}" />
+                </Grid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Feedback -->
+      <TabItem Header="{l:T 'Вібрація й LED'}">
+        <ScrollViewer>
+          <Border Classes="card" HorizontalAlignment="Left" Margin="0,12,0,0">
+            <Grid ColumnDefinitions="Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="10">
+              <TextBlock Text="{l:T 'Загальна сила вібрації'}" VerticalAlignment="Center" />
+              <Slider Grid.Column="1" Minimum="0" Maximum="2" Width="220" Value="{Binding RumbleScale}" />
+              <TextBlock Grid.Column="2" Classes="value" Text="{Binding RumbleScale, StringFormat='{}{0:P0}'}" />
+
+              <TextBlock Grid.Row="1" Text="{l:T 'Низькочастотний мотор'}" VerticalAlignment="Center" />
+              <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="2" Width="220" Value="{Binding LowFreqScale}" />
+              <TextBlock Grid.Row="1" Grid.Column="2" Classes="value" Text="{Binding LowFreqScale, StringFormat='{}{0:P0}'}" />
+
+              <TextBlock Grid.Row="2" Text="{l:T 'Високочастотний мотор'}" VerticalAlignment="Center" />
+              <Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="2" Width="220" Value="{Binding HighFreqScale}" />
+              <TextBlock Grid.Row="2" Grid.Column="2" Classes="value" Text="{Binding HighFreqScale, StringFormat='{}{0:P0}'}" />
+
+              <TextBlock Grid.Row="3" Text="{l:T 'Тригерні мотори → основні'}" VerticalAlignment="Center" />
+              <Slider Grid.Row="3" Grid.Column="1" Minimum="0" Maximum="1" Width="220" Value="{Binding TriggerToMain}" />
+              <TextBlock Grid.Row="3" Grid.Column="2" Classes="value" Text="{Binding TriggerToMain, StringFormat='{}{0:P0}'}" />
+
+              <TextBlock Grid.Row="4" Text="{l:T 'Watchdog (с, 0 = вимк.)'}" VerticalAlignment="Center" />
+              <Slider Grid.Row="4" Grid.Column="1" Minimum="0" Maximum="10" Width="220" Value="{Binding WatchdogSeconds}" />
+              <TextBlock Grid.Row="4" Grid.Column="2" Classes="value" Text="{Binding WatchdogSeconds, StringFormat='{}{0:0.0}'}" />
+
+              <CheckBox Grid.Row="5" Content="{l:T 'Свій колір lightbar'}" IsChecked="{Binding OverrideLightbar}" />
+              <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Lightbar}" PlaceholderText="#RRGGBB"
+                       IsEnabled="{Binding OverrideLightbar}" Width="120" HorizontalAlignment="Left" />
+
+              <TextBlock Grid.Row="6" Grid.ColumnSpan="3" Classes="muted" FontSize="12" MaxWidth="520"
+                         Text="{l:T 'Watchdog гасить мотори, якщо гра не оновлювала вібрацію довше заданого часу (захист від «завислої» вібрації).'}" />
+            </Grid>
+          </Border>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Auto-switch -->
+      <TabItem Header="{l:T 'Автоперемикання'}">
+        <ScrollViewer>
+          <Border Classes="card" HorizontalAlignment="Left" Margin="0,12,0,0" MinWidth="520">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="560"
+                         Text="{l:T 'Коли одна з цих програм стає активним вікном, PadForge вмикає цей профіль на пристроях, що емулюються (з урахуванням source.match). Після виходу з гри повертається звичайний профіль; тип віртуального контролера при цьому не змінюється, щоб гра не втрачала геймпад при alt-tab.'}" />
+              <ItemsControl ItemsSource="{Binding Processes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                      <TextBlock Text="{Binding}" VerticalAlignment="Center" FontFamily="Consolas,monospace" />
+                      <Button Grid.Column="1" Content="{l:T 'Прибрати'}"
+                              Command="{Binding #Root.((vm:ProfileEditorViewModel)DataContext).RemoveProcessCommand}"
+                              CommandParameter="{Binding}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox Text="{Binding NewProcess}" PlaceholderText="game.exe" Width="220" />
+                <Button Content="{l:T 'Додати'}" Command="{Binding AddProcessCommand}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <ComboBox ItemsSource="{Binding RunningProcesses}" SelectedItem="{Binding SelectedRunningProcess}"
+                          PlaceholderText="{l:T 'Запущені програми…'}" Width="220" />
+                <Button Content="{l:T 'Оновити список'}" Command="{Binding RefreshRunningProcessesCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:StickEditorViewModel">
+      <Border Classes="card">
+        <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="16">
+          <StackPanel Spacing="8" Width="300">
+            <TextBlock Classes="h2" Text="{Binding Title}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Deadzone" Width="110" VerticalAlignment="Center" />
+              <Slider Minimum="0" Maximum="0.5" Width="130" Value="{Binding Deadzone}" />
+              <TextBlock Classes="value" Text="{Binding Deadzone, StringFormat='{}{0:0.00}'}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{l:T 'Зовнішня'}" Width="110" VerticalAlignment="Center" />
+              <Slider Minimum="0" Maximum="0.3" Width="130" Value="{Binding OuterDeadzone}" />
+              <TextBlock Classes="value" Text="{Binding OuterDeadzone, StringFormat='{}{0:0.00}'}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{l:T 'Крива'}" Width="110" VerticalAlignment="Center" />
+              <ComboBox ItemsSource="{Binding CurveKinds}" SelectedIndex="{Binding CurveIndex}" Width="170" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsExponent}">
+              <TextBlock Text="{l:T 'Експонента'}" Width="110" VerticalAlignment="Center" />
+              <Slider Minimum="0.3" Maximum="4" Width="130" Value="{Binding Exponent}" />
+              <TextBlock Classes="value" Text="{Binding Exponent, StringFormat='{}{0:0.00}'}" />
+            </StackPanel>
+            <CheckBox Content="{l:T 'Осьова deadzone (замість радіальної)'}" IsChecked="{Binding IsAxial}" />
+            <StackPanel Orientation="Horizontal" Spacing="16">
+              <CheckBox Content="{l:T 'Інверт. X'}" IsChecked="{Binding InvertX}" />
+              <CheckBox Content="{l:T 'Інверт. Y'}" IsChecked="{Binding InvertY}" />
+            </StackPanel>
+          </StackPanel>
+          <c:CurveGraph Grid.Column="1" Width="180" Height="180" VerticalAlignment="Top"
+                        Deadzone="{Binding Deadzone}" OuterDeadzone="{Binding OuterDeadzone}"
+                        Curve="{Binding Curve}" Input="{Binding LiveMagnitude}"
+                        Accent="{DynamicResource SystemControlHighlightAccentBrush}"
+                        Stroke="{DynamicResource TextFillColorTertiaryBrush}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+</UserControl>

@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PadForge.App.ViewModels"
+             xmlns:l="using:PadForge.App.Services"
+             x:Class="PadForge.App.Views.KeyboardMouseEditorView"
+             x:DataType="vm:KeyboardMouseEditorViewModel"
+             x:Name="Root"
+             Focusable="True">
+  <DockPanel Margin="32,24">
+    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="h1" Text="{l:T 'Клавіатура й миша'}" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,0,48,0">
+          <Button Content="{l:T 'Зберегти'}" Classes="accent" Command="{Binding SaveCommand}" />
+          <Button Content="{l:T 'Скасувати'}" Command="{Binding CancelCommand}" />
+        </StackPanel>
+      </Grid>
+      <TextBlock Classes="muted" Text="{l:T 'Які клавіші натискають кнопки віртуального геймпада. Одну кнопку можуть натискати кілька клавіш. Зміни застосовуються протягом секунди, навіть під час гри.'}" />
+      <TextBlock Classes="warn" Text="{Binding Message}"
+                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
+
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:KeyRowViewModel">
+              <Grid ColumnDefinitions="160,*,Auto,Auto" ColumnSpacing="8" Margin="0,2">
+                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="1" Text="{Binding KeysText}" VerticalAlignment="Center"
+                           FontFamily="Consolas,monospace" TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="2" Content="{l:T 'Призначити…'}" Classes.accent="{Binding IsListening}"
+                        Command="{Binding #Root.((vm:KeyboardMouseEditorViewModel)DataContext).ListenCommand}"
+                        CommandParameter="{Binding}" />
+                <Button Grid.Column="3" Content="✕" ToolTip.Tip="{l:T 'Очистити'}"
+                        Command="{Binding #Root.((vm:KeyboardMouseEditorViewModel)DataContext).ClearCommand}"
+                        CommandParameter="{Binding}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <StackPanel Grid.Column="1" Spacing="12" Width="340">
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="{l:T 'Миша'}" />
+            <TextBlock FontSize="12" Text="{l:T 'Рух миші керує'}" />
+            <ComboBox ItemsSource="{Binding StickOptions}" SelectedItem="{Binding SelectedMouseStick}" HorizontalAlignment="Stretch" />
+            <Grid ColumnDefinitions="120,*,48" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+              <TextBlock Text="{l:T 'Чутливість'}" VerticalAlignment="Center" FontSize="12" />
+              <Slider Grid.Column="1" Minimum="0.1" Maximum="5" Value="{Binding Sensitivity}" />
+              <TextBlock Grid.Column="2" Classes="value" Text="{Binding Sensitivity, StringFormat='{}{0:0.00}'}" />
+              <TextBlock Grid.Row="1" Text="Anti-deadzone" VerticalAlignment="Center" FontSize="12" />
+              <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="0.6" Value="{Binding AntiDeadzone}" />
+              <TextBlock Grid.Row="1" Grid.Column="2" Classes="value" Text="{Binding AntiDeadzone, StringFormat='{}{0:0.00}'}" />
+              <TextBlock Grid.Row="2" Text="{l:T 'Крива'}" VerticalAlignment="Center" FontSize="12" />
+              <Slider Grid.Row="2" Grid.Column="1" Minimum="0.5" Maximum="3" Value="{Binding Exponent}" />
+              <TextBlock Grid.Row="2" Grid.Column="2" Classes="value" Text="{Binding Exponent, StringFormat='{}{0:0.00}'}" />
+              <TextBlock Grid.Row="3" Text="{l:T 'Згладжування, мс'}" VerticalAlignment="Center" FontSize="12" />
+              <Slider Grid.Row="3" Grid.Column="1" Minimum="0" Maximum="50" Value="{Binding SmoothingMs}" />
+              <TextBlock Grid.Row="3" Grid.Column="2" Classes="value" Text="{Binding SmoothingMs, StringFormat='{}{0:0}'}" />
+            </Grid>
+            <CheckBox Content="{l:T 'Інвертувати вертикаль'}" IsChecked="{Binding InvertY}" />
+            <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                       Text="{l:T 'Anti-deadzone — мінімальне відхилення стіка при русі миші, щоб подолати мертву зону гри. Якщо камера «пливе», зменшіть; якщо дрібні рухи не працюють — збільште.'}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="{l:T 'Пауза емуляції'}" />
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                       Text="{l:T 'Клавіша, що вмикає/вимикає емуляцію клавіатури (наприклад, щоб писати в чаті).'}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{Binding ToggleKeyText}" FontFamily="Consolas,monospace" VerticalAlignment="Center" MinWidth="80" />
+              <Button Content="{l:T 'Призначити…'}" Command="{Binding ListenToggleCommand}" Classes.accent="{Binding IsListeningToggle}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Button Content="{l:T 'Відновити типову розкладку'}" Command="{Binding ResetDefaultsCommand}" />
+      </StackPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>
