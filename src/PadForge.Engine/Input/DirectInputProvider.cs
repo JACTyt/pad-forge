@@ -33,6 +33,8 @@ public sealed class DirectInputProvider : IInputProvider
                     return Describe(d, null);
                 }
             })
+            // Virtual pads (ours via ViGEmBus/VIIPER, or other emulators') are outputs, not inputs.
+            .Where(info => !VirtualDeviceFilter.IsVirtual(info.InstanceId))
             .ToList();
 
     public IInputDevice? Open(string id)

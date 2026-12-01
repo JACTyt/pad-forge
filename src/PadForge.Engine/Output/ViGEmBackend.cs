@@ -67,18 +67,31 @@ public sealed class ViGEmBackend : IOutputBackend
             _pad.AutoSubmitReport = false;
             _pad.FeedbackReceived += OnFeedback;
             _pad.Connect();
-            try
-            {
-                XInputSlot = _pad.UserIndex;
-            }
-            catch (Xbox360UserIndexNotReportedException)
-            {
-                XInputSlot = null;
-            }
         }
 
+        private int? _slot;
+
         public VirtualPadKind Kind => VirtualPadKind.Xbox360;
-        public int? XInputSlot { get; }
+
+        /// <summary>The driver reports the XInput slot a moment after Connect: query until known.</summary>
+        public int? XInputSlot
+        {
+            get
+            {
+                if (_slot is null)
+                {
+                    try
+                    {
+                        _slot = _pad.UserIndex;
+                    }
+                    catch (Xbox360UserIndexNotReportedException)
+                    {
+                        // Not yet; ask again next time.
+                    }
+                }
+                return _slot;
+            }
+        }
         public event Action<FeedbackCommand>? Feedback;
 
         public void Submit(in PadState s)

@@ -35,33 +35,25 @@
     </DataTemplate>
   </UserControl.DataTemplates>
 
-  <DockPanel Margin="24,20,24,16">
+  <DockPanel Margin="24,16,20,14">
     <!-- Header -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,0,56,8">
-      <Button Classes="icon" Command="{Binding BackCommand}" ToolTip.Tip="{l:T 'Назад'}" VerticalAlignment="Center">
-        <PathIcon Data="{StaticResource Icon.ArrowLeft}" />
-      </Button>
-      <Border Grid.Column="1" Width="48" Height="48" CornerRadius="12" Margin="8,0,12,0"
-              Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-        <PathIcon Classes="big" Data="{Binding Icon}" />
-      </Border>
-      <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
-        <TextBlock Classes="h1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,48,10">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Ellipse Classes="dot" Classes.on="{Binding IsOn}" Classes.wait="{Binding IsWaiting}" VerticalAlignment="Center" />
-          <TextBlock Classes="muted" FontSize="12" Text="{Binding Status}" />
-          <TextBlock Classes="muted" FontSize="12" Text="·" />
-          <PathIcon Width="14" Height="14" Data="{StaticResource Icon.TuneVariant}" Opacity="0.65" />
-          <TextBlock Classes="muted" FontSize="12" Text="{Binding ActiveProfile}" />
+          <TextBlock Classes="muted small" Text="{Binding Status}" VerticalAlignment="Center" />
+          <PathIcon Classes="small muted" Data="{StaticResource Icon.TuneVariant}" />
+          <TextBlock Classes="muted small" Text="{Binding ActiveProfile}" VerticalAlignment="Center" />
           <Border Classes="pill accent" IsVisible="{Binding HasAuto}" Padding="6,0">
             <StackPanel Orientation="Horizontal" Spacing="4">
-              <PathIcon Width="12" Height="12" Data="{StaticResource Icon.AutoFix}" />
-              <TextBlock FontSize="11" Text="{Binding AutoExe}" />
+              <PathIcon Classes="small" Data="{StaticResource Icon.AutoFix}" />
+              <TextBlock Classes="small" Text="{Binding AutoExe}" />
             </StackPanel>
           </Border>
         </StackPanel>
       </StackPanel>
-      <ToggleSwitch Grid.Column="3" VerticalAlignment="Center" OnContent="{l:T 'Емуляція'}" OffContent="{l:T 'Емуляція'}"
+      <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" OnContent="{l:T 'Емуляція'}" OffContent="{l:T 'Емуляція'}"
                     IsChecked="{Binding IsEmulating}" />
     </Grid>
 
@@ -86,52 +78,85 @@
           </StackPanel>
         </TabItem.Header>
         <ScrollViewer>
-          <StackPanel Spacing="16" Margin="0,12,0,0">
-            <TextBlock Classes="h2" Text="{l:T 'Емулювати як'}" />
-            <ItemsControl ItemsSource="{Binding Targets}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:TargetCardViewModel">
-                  <Button Classes="option" Classes.selected="{Binding IsSelected}" Margin="0,0,12,12"
-                          Opacity="{Binding IsAvailable, Converter={x:Static l:Conv.AvailableOpacity}}"
-                          Command="{Binding #Root.((vm:DeviceDetailViewModel)DataContext).SelectTargetCommand}"
-                          CommandParameter="{Binding}">
-                    <StackPanel Spacing="6">
-                      <c:GamepadDiagram Kind="{Binding Kind}" Width="166" Height="92" />
-                      <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                        <PathIcon Grid.Column="1" Width="16" Height="16" Foreground="{DynamicResource SystemControlHighlightAccentBrush}"
-                                  Data="{StaticResource Icon.CheckCircle}" IsVisible="{Binding IsSelected}" />
-                      </Grid>
-                      <TextBlock Classes="muted" FontSize="11" Text="{Binding Note}"
-                                 IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <Border Classes="card" HorizontalAlignment="Left" MinWidth="420" IsVisible="{Binding !IsKeyboardMouse}">
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                <PathIcon Data="{StaticResource Icon.EyeOffOutline}" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Spacing="2">
-                  <TextBlock Text="{l:T 'Приховати оригінал від ігор'}" FontWeight="SemiBold" />
-                  <TextBlock Classes="muted" FontSize="12" Text="{Binding HideHint}" />
-                </StackPanel>
-                <ToggleSwitch Grid.Column="2" OnContent="" OffContent="" IsChecked="{Binding Hide}" IsEnabled="{Binding CanHide}" />
-              </Grid>
+          <Grid RowDefinitions="Auto,Auto" Margin="0,12,0,0">
+            <!-- Hero: the virtual controller the game sees, live -->
+            <Border Classes="panel" Padding="16" Height="330">
+              <Viewbox Stretch="Uniform">
+                <c:GamepadDiagram Width="540" Height="300" Kind="{Binding HeroKind}"
+                                  Buttons="{Binding Live.Buttons}"
+                                  LeftX="{Binding Live.LeftX}" LeftY="{Binding Live.LeftY}"
+                                  RightX="{Binding Live.RightX}" RightY="{Binding Live.RightY}"
+                                  LeftTrigger="{Binding Live.LeftTrigger}" RightTrigger="{Binding Live.RightTrigger}" />
+              </Viewbox>
             </Border>
 
-            <Border Classes="card" HorizontalAlignment="Left" IsVisible="{Binding IsKeyboardMouse}">
-              <StackPanel Orientation="Horizontal" Spacing="12">
-                <PathIcon Data="{StaticResource Icon.Power}" Foreground="#DC2626" />
-                <TextBlock Text="{l:T 'Аварійне вимкнення:'}" />
-                <TextBlock FontFamily="Consolas,monospace" FontWeight="SemiBold" Text="{Binding EmergencyCombo}" />
+            <WrapPanel Grid.Row="1" Margin="0,14,0,0">
+              <!-- Emulate as -->
+              <StackPanel Margin="0,0,24,12" Spacing="6">
+                <TextBlock Classes="muted small" Text="{l:T 'Гра бачить'}" />
+                <ItemsControl ItemsSource="{Binding Targets}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TargetCardViewModel">
+                      <Button Classes="option" Classes.selected="{Binding IsSelected}" Width="128"
+                              Opacity="{Binding IsAvailable, Converter={x:Static l:Conv.AvailableOpacity}}"
+                              ToolTip.Tip="{Binding Note}"
+                              Command="{Binding #Root.((vm:DeviceDetailViewModel)DataContext).SelectTargetCommand}"
+                              CommandParameter="{Binding}">
+                        <StackPanel Spacing="2">
+                          <c:GamepadDiagram Kind="{Binding Kind}" Width="96" Height="53" HorizontalAlignment="Center" />
+                          <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                          <TextBlock Classes="muted small" Text="{Binding Note}" HorizontalAlignment="Center"
+                                     IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
               </StackPanel>
-            </Border>
-          </StackPanel>
+
+              <!-- Input (when Windows exposes the pad twice) -->
+              <StackPanel Margin="0,0,24,12" Spacing="6" IsVisible="{Binding HasInputChoice}">
+                <TextBlock Classes="muted small" Text="{l:T 'Вхід'}" />
+                <Border Classes="segments" HorizontalAlignment="Left">
+                  <ItemsControl ItemsSource="{Binding Inputs}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:InputOption">
+                        <Button Classes="segment" Classes.selected="{Binding IsSelected}" Content="{Binding Label}"
+                                ToolTip.Tip="{Binding Tip}"
+                                Command="{Binding #Root.((vm:DeviceDetailViewModel)DataContext).SelectInputCommand}"
+                                CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Border>
+              </StackPanel>
+
+              <!-- Hide original -->
+              <StackPanel Margin="0,0,24,12" Spacing="6" IsVisible="{Binding !IsKeyboardMouse}">
+                <TextBlock Classes="muted small" Text="{l:T 'Приховати оригінал від ігор'}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <PathIcon Data="{StaticResource Icon.EyeOffOutline}" Classes="muted" />
+                  <ToggleSwitch OnContent="" OffContent="" MinWidth="0" IsChecked="{Binding Hide}" IsEnabled="{Binding CanHide}"
+                                ToolTip.Tip="{Binding HideHint}" />
+                </StackPanel>
+              </StackPanel>
+
+              <!-- Keyboard panic combo -->
+              <StackPanel Margin="0,0,24,12" Spacing="6" IsVisible="{Binding IsKeyboardMouse}">
+                <TextBlock Classes="muted small" Text="{l:T 'Аварійне вимкнення:'}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <PathIcon Data="{StaticResource Icon.Power}" Foreground="{DynamicResource Pf.Danger}" />
+                  <TextBlock FontWeight="SemiBold" Text="{Binding EmergencyCombo}" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </WrapPanel>
+          </Grid>
         </ScrollViewer>
       </TabItem>
 

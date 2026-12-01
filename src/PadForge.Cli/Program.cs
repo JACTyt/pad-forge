@@ -23,6 +23,7 @@ try
         "run" when args.Length >= 2 => Run(args[1], args[2..]),
         "profiles" => Profiles(),
         "restore-hidden" => RestoreHidden(),
+        "devtree" when args.Length >= 2 => DevTree(args[1]),
         _ => Usage(),
     };
 }
@@ -182,6 +183,13 @@ int Run(string deviceArg, string[] options)
     Console.CursorVisible = true;
     engine.Stop();
     engine.StopSession(session);
+    return 0;
+}
+
+int DevTree(string instanceId)
+{
+    foreach (var line in PadForge.Engine.Input.VirtualDeviceFilter.Describe(instanceId)) Console.WriteLine(line);
+    Console.WriteLine($"virtual: {PadForge.Engine.Input.VirtualDeviceFilter.IsVirtual(instanceId)}");
     return 0;
 }
 

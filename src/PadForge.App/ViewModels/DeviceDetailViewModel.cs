@@ -25,6 +25,18 @@ public sealed partial class TargetCardViewModel(VirtualPadKind kind, bool availa
     [ObservableProperty] private bool _isSelected;
 }
 
+public sealed partial class InputOption(DeviceDto device) : ObservableObject
+{
+    public DeviceDto Device { get; } = device;
+    public string Label { get; } = DisplayNames.ApiDisplayName(device.Api);
+
+    public string Tip => Device.Api == "xinput"
+        ? L.T("XInput: правильна розкладка і вібрація з коробки.")
+        : L.T("DirectInput: можна сховати оригінал (HidHide); кнопки, можливо, доведеться перепризначити.");
+
+    [ObservableProperty] private bool _isSelected;
+}
+
 public sealed record ProfileRow(string? FileName, string Name, string Target, string? Auto, bool IsAssigned, bool IsDefault)
 {
     public bool HasAuto => Auto is not null;
@@ -33,6 +45,7 @@ public sealed record ProfileRow(string? FileName, string Name, string Target, st
 /// <summary>Live view of one pad state (sticks, triggers, pressed buttons).</summary>
 public sealed partial class PadSnapshot : ObservableObject
 {
+    [ObservableProperty] private uint _buttons;
     [ObservableProperty] private double _leftX;
     [ObservableProperty] private double _leftY;
     [ObservableProperty] private double _rightX;
@@ -42,7 +55,7 @@ public sealed partial class PadSnapshot : ObservableObject
 
     public ObservableCollection<string> Pressed { get; } = [];
 
-    private uint _buttons = uint.MaxValue;
+    private uint _lastButtons = uint.MaxValue;
 
     public void Update(in PadState s)
     {
@@ -52,8 +65,9 @@ public sealed partial class PadSnapshot : ObservableObject
         RightY = s.Get(PadAxis.RightY);
         LeftTrigger = s.LeftTrigger;
         RightTrigger = s.RightTrigger;
-        if (s.Buttons == _buttons) return;
-        _buttons = s.Buttons;
+        Buttons = s.Buttons;
+        if (s.Buttons == _lastButtons) return;
+        _lastButtons = s.Buttons;
         Pressed.Clear();
         for (var i = 0; i < PadState.ButtonCount; i++)
         {
@@ -71,20 +85,21 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     public const int TabEmulation = 0, TabMapping = 1, TabProfiles = 2, TabTest = 3, TabKeys = 4;
 
     private readonly AppServices _services;
-    private readonly Action _back;
+    private readonly Action<DeviceDto> _switchInput;
     private readonly Action _helpChanged;
     private readonly DispatcherTimer _testTimer;
     private DeviceAssignment _assignment;
     private bool _suppress;
     private bool _shown;
 
-    public DeviceDetailViewModel(AppServices services, DeviceDto device, IReadOnlyList<VirtualPadKind> supported,
-        Action back, Action helpChanged)
+    public DeviceDetailViewModel(AppServices services, DeviceDto device, IReadOnlyList<DeviceDto> entries,
+        IReadOnlyList<VirtualPadKind> supported, Action<DeviceDto> switchInput, Action helpChanged)
     {
         _services = services;
-        _back = back;
+        _switchInput = switchInput;
         _helpChanged = helpChanged;
         Device = device;
+        foreach (var e in entries) Inputs.Add(new InputOption(e) { IsSelected = e.Id == device.Id });
 
         try
         {
@@ -99,6 +114,7 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
         foreach (var k in new[] { VirtualPadKind.Xbox360, VirtualPadKind.DualShock4, VirtualPadKind.DualSense, VirtualPadKind.XboxSeries })
             Targets.Add(new TargetCardViewModel(k, supported.Contains(k)) { IsSelected = k == _assignment.Target });
 
+        HeroKind = _assignment.Target;
         _suppress = true;
         IsEmulating = _assignment.Enabled;
         Hide = _assignment.Hide && device.CanHide;
@@ -111,7 +127,10 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     }
 
     public DeviceDto Device { get; }
-    public string Name => DeviceNames.Of(Device);
+    public string Name => DisplayName ?? (IsKeyboardMouse ? L.T("Клавіатура й миша") : Device.Name);
+
+    /// <summary>Friendly name of the physical controller (from the device list).</summary>
+    public string? DisplayName { get; init; }
     public bool IsKeyboardMouse => Device.Api == "kbm";
     public string Subtitle => IsKeyboardMouse ? "KB+M" : $"{DisplayNames.ApiDisplayName(Device.Api)} · {Device.VidPid}";
     public Geometry? Icon => Icons.Get(IsKeyboardMouse ? "KeyboardOutline" : "GamepadVariantOutline");
@@ -125,6 +144,13 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     public string EmergencyCombo => Engine.Input.KeyboardMouseProvider.EmergencyCombo;
 
     public ObservableCollection<TargetCardViewModel> Targets { get; } = [];
+    public ObservableCollection<InputOption> Inputs { get; } = [];
+    public bool HasInputChoice => Inputs.Count > 1;
+
+    /// <summary>Live state for the hero illustration: what the game sees while emulating, else the raw pad.</summary>
+    public PadSnapshot Live { get; } = new();
+
+    [ObservableProperty] private VirtualPadKind _heroKind;
     public ObservableCollection<ProfileRow> Profiles { get; } = [];
     public PadSnapshot Physical { get; } = new();
     public PadSnapshot Virtual { get; } = new();
@@ -165,14 +191,14 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     partial void OnSelectedTabChanged(int value)
     {
         _helpChanged();
-        if (value == TabTest && _shown) _testTimer.Start();
+        if (IsLiveTab(value) && _shown) _testTimer.Start();
         else _testTimer.Stop();
     }
 
     public void OnShown()
     {
         _shown = true;
-        if (SelectedTab == TabTest) _testTimer.Start();
+        if (IsLiveTab(SelectedTab)) _testTimer.Start();
     }
 
     public void OnHidden()
@@ -181,8 +207,29 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
         _testTimer.Stop();
     }
 
+    private static bool IsLiveTab(int tab) => tab is TabEmulation or TabTest;
+
+    /// <summary>Moves this controller's settings to another input (XInput ↔ DirectInput) of the same pad.</summary>
     [RelayCommand]
-    private void Back() => _back();
+    private void SelectInput(InputOption option)
+    {
+        if (option.Device.Id == Device.Id) return;
+        try
+        {
+            _services.Host.Apply(_assignment with { Enabled = false });
+            var moved = _assignment with
+            {
+                DeviceId = option.Device.Id,
+                Hide = _assignment.Hide && option.Device.CanHide,
+            };
+            _services.Host.Apply(moved);
+            _switchInput(option.Device);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Error = ex.Message;
+        }
+    }
 
     // ---------- emulation ----------
 
@@ -200,6 +247,7 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
             return;
         }
         foreach (var t in Targets) t.IsSelected = t == card;
+        HeroKind = card.Kind;
         Push(_assignment with { Target = card.Kind });
         RebuildEditor();
     }
@@ -243,7 +291,7 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
                 : $"→ {s.Kind.ToDisplayName()}" + (s.XInputSlot is { } n ? $" · XInput #{n + 1}" : "") +
                   (s.HiddenInstanceId is not null ? " · " + L.T("оригінал приховано") : "") +
                   " · " + L.F("{0:F2} мс", s.LastLatencyMs);
-        ActiveProfile = s is null ? AssignedProfileName() : DeviceNames.ProfileName(s);
+        ActiveProfile = s is null ? AssignedProfileName() : DeviceRowViewModel.ProfileName(s);
         AutoExe = s?.AutoExe;
     }
 
@@ -409,12 +457,20 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
         {
             if (_services.Host.GetSession(Device.Id, includeStates: true) is not { } s)
             {
-                if (_services.Host.ReadDevice(Device.Id) is { } raw) Physical.Update(raw.ToPadState());
+                if (_services.Host.ReadDevice(Device.Id) is { } raw)
+                {
+                    Physical.Update(raw.ToPadState());
+                    Live.Update(raw.ToPadState());
+                }
                 TestStats = L.T("Емуляція вимкнена — показано лише фізичний стан.");
                 return;
             }
             if (s.Raw is not null) Physical.Update(s.Raw.ToPadState());
-            if (s.Mapped is not null) Virtual.Update(s.Mapped.ToPadState());
+            if (s.Mapped is not null)
+            {
+                Virtual.Update(s.Mapped.ToPadState());
+                Live.Update(s.Mapped.ToPadState());
+            }
             var fb = s.LastFeedback;
             TestStats = L.F("{0:F3} мс · кадрів {1:N0}", s.LastLatencyMs, s.Frames) +
                         $" · rumble {fb.LowFreq:P0}/{fb.HighFreq:P0}" + (fb.Lightbar is { } c ? $" · {c}" : "");

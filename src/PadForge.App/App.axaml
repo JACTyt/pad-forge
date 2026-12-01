@@ -7,10 +7,49 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://PadForge/Icons.axaml" />
       </ResourceDictionary.MergedDictionaries>
+
+      <!-- PadForge tokens. Colour carries meaning: Signal = selected/interactive, Live = emulation running. -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Pf.Window" Color="#10141C" />
+          <SolidColorBrush x:Key="Pf.Rail" Color="#0B0E14" />
+          <SolidColorBrush x:Key="Pf.Surface" Color="#171C27" />
+          <SolidColorBrush x:Key="Pf.Raised" Color="#1F2533" />
+          <SolidColorBrush x:Key="Pf.Line" Color="#2A3142" />
+          <SolidColorBrush x:Key="Pf.Text" Color="#E8ECF3" />
+          <SolidColorBrush x:Key="Pf.Muted" Color="#8B94A7" />
+          <SolidColorBrush x:Key="Pf.Signal" Color="#5B8CFF" />
+          <SolidColorBrush x:Key="Pf.SignalSoft" Color="#265B8CFF" />
+          <SolidColorBrush x:Key="Pf.Live" Color="#2BD47D" />
+          <SolidColorBrush x:Key="Pf.LiveSoft" Color="#1F2BD47D" />
+          <SolidColorBrush x:Key="Pf.Warn" Color="#F5A524" />
+          <SolidColorBrush x:Key="Pf.Danger" Color="#F2555A" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Pf.Window" Color="#EEF1F6" />
+          <SolidColorBrush x:Key="Pf.Rail" Color="#E2E6EE" />
+          <SolidColorBrush x:Key="Pf.Surface" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="Pf.Raised" Color="#F4F6FA" />
+          <SolidColorBrush x:Key="Pf.Line" Color="#D6DCE6" />
+          <SolidColorBrush x:Key="Pf.Text" Color="#141821" />
+          <SolidColorBrush x:Key="Pf.Muted" Color="#5B6476" />
+          <SolidColorBrush x:Key="Pf.Signal" Color="#2F64E6" />
+          <SolidColorBrush x:Key="Pf.SignalSoft" Color="#1F2F64E6" />
+          <SolidColorBrush x:Key="Pf.Live" Color="#16A34A" />
+          <SolidColorBrush x:Key="Pf.LiveSoft" Color="#1A16A34A" />
+          <SolidColorBrush x:Key="Pf.Warn" Color="#C27803" />
+          <SolidColorBrush x:Key="Pf.Danger" Color="#D92D33" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#5B8CFF" RegionColor="#10141C" />
+        <ColorPaletteResources x:Key="Light" Accent="#2F64E6" RegionColor="#EEF1F6" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://PadForge/Styles.axaml" />
   </Application.Styles>
 </Application>

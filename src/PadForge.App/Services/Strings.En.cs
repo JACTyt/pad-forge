@@ -105,6 +105,15 @@ public static partial class Strings
         ["потрібен VIIPER"] = "requires VIIPER",
         ["Для віртуального DualSense потрібен VIIPER — див. екран «Драйвери»."] = "A virtual DualSense requires VIIPER — see the \"Drivers\" screen.",
 
+        // Master-detail device list
+        ["XInput: правильна розкладка і вібрація з коробки."] = "XInput: correct layout and rumble out of the box.",
+        ["DirectInput: можна сховати оригінал (HidHide); кнопки, можливо, доведеться перепризначити."] =
+            "DirectInput: the original can be hidden (HidHide); buttons may need remapping.",
+        ["Гра бачить"] = "Game sees",
+        ["Вхід"] = "Input",
+        ["Контролери"] = "Controllers",
+        ["Підключіть геймпад — він з’явиться тут."] = "Connect a gamepad — it will show up here.",
+
         // Redesign: device tiles & device page
         ["Клавіатура й миша не приховуються."] = "Keyboard and mouse are not hidden.",
         ["Для XInput недоступно — використайте DirectInput-вхід."] = "Not available for XInput — use the DirectInput entry.",

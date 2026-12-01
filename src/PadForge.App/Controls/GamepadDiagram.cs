@@ -18,12 +18,36 @@ public sealed class GamepadDiagram : Control
     public static readonly StyledProperty<VirtualPadKind> KindProperty =
         AvaloniaProperty.Register<GamepadDiagram, VirtualPadKind>(nameof(Kind));
 
+    // Live state (optional): pressed buttons glow, stick caps move, triggers fill.
+    public static readonly StyledProperty<uint> ButtonsProperty = AvaloniaProperty.Register<GamepadDiagram, uint>(nameof(Buttons));
+    public static readonly StyledProperty<double> LeftXProperty = AvaloniaProperty.Register<GamepadDiagram, double>(nameof(LeftX));
+    public static readonly StyledProperty<double> LeftYProperty = AvaloniaProperty.Register<GamepadDiagram, double>(nameof(LeftY));
+    public static readonly StyledProperty<double> RightXProperty = AvaloniaProperty.Register<GamepadDiagram, double>(nameof(RightX));
+    public static readonly StyledProperty<double> RightYProperty = AvaloniaProperty.Register<GamepadDiagram, double>(nameof(RightY));
+    public static readonly StyledProperty<double> LeftTriggerProperty = AvaloniaProperty.Register<GamepadDiagram, double>(nameof(LeftTrigger));
+    public static readonly StyledProperty<double> RightTriggerProperty = AvaloniaProperty.Register<GamepadDiagram, double>(nameof(RightTrigger));
+
+    private static readonly Color Glow = Color.Parse("#2BD47D");
+
     static GamepadDiagram()
     {
-        AffectsRender<GamepadDiagram>(KindProperty);
+        AffectsRender<GamepadDiagram>(KindProperty, ButtonsProperty, LeftXProperty, LeftYProperty, RightXProperty,
+            RightYProperty, LeftTriggerProperty, RightTriggerProperty);
     }
 
     public VirtualPadKind Kind { get => GetValue(KindProperty); set => SetValue(KindProperty, value); }
+    public uint Buttons { get => GetValue(ButtonsProperty); set => SetValue(ButtonsProperty, value); }
+    public double LeftX { get => GetValue(LeftXProperty); set => SetValue(LeftXProperty, value); }
+    public double LeftY { get => GetValue(LeftYProperty); set => SetValue(LeftYProperty, value); }
+    public double RightX { get => GetValue(RightXProperty); set => SetValue(RightXProperty, value); }
+    public double RightY { get => GetValue(RightYProperty); set => SetValue(RightYProperty, value); }
+    public double LeftTrigger { get => GetValue(LeftTriggerProperty); set => SetValue(LeftTriggerProperty, value); }
+    public double RightTrigger { get => GetValue(RightTriggerProperty); set => SetValue(RightTriggerProperty, value); }
+
+    private bool Pressed(PadButton b) => (Buttons & (1u << (int)b)) != 0;
+
+    private static void DrawGlow(DrawingContext ctx, Point c, double r) =>
+        ctx.DrawEllipse(new SolidColorBrush(Glow, 0.45), new Pen(new SolidColorBrush(Glow), 2), c, r, r);
 
     private sealed record Palette(
         Color BodyTop, Color BodyBottom, Color Edge, Color Plate, Color Part, Color PartHi, Color Ink, Color Glyph);
@@ -72,10 +96,22 @@ public sealed class GamepadDiagram : Control
 
         if (sony) DrawTouchpad(context, p);
         DrawCenterButtons(context, p, sony);
-        DrawStick(context, p, Center(PadButton.LeftStick));
-        DrawStick(context, p, Center(PadButton.RightStick));
+        DrawStick(context, p, Center(PadButton.LeftStick), LeftX, LeftY, Pressed(PadButton.LeftStick));
+        DrawStick(context, p, Center(PadButton.RightStick), RightX, RightY, Pressed(PadButton.RightStick));
         DrawDpad(context, p);
         DrawFaceButtons(context, p, sony);
+
+        foreach (var b in new[] { PadButton.Back, PadButton.Start, PadButton.Guide, PadButton.Misc, PadButton.Touchpad })
+        {
+            if (!Pressed(b)) continue;
+            if (b == PadButton.Touchpad && !sony) continue;
+            DrawGlow(context, Center(b), b == PadButton.Touchpad ? 22 : 13);
+        }
+        foreach (var b in new[] { PadButton.DpadUp, PadButton.DpadDown, PadButton.DpadLeft, PadButton.DpadRight,
+                     PadButton.North, PadButton.South, PadButton.East, PadButton.West })
+        {
+            if (Pressed(b)) DrawGlow(context, Center(b), 19);
+        }
     }
 
     private Point Center(PadButton b) => CenterOf(ControlRef.Button(b));
@@ -117,11 +153,21 @@ public sealed class GamepadDiagram : Control
                  })
         {
             var tc = CenterOf(ControlRef.Trigger(trigger));
-            ctx.DrawRectangle(Vertical(p.PartHi, p.Part), edge, new RoundedRect(new Rect(tc.X - 46, tc.Y - 16, 92, 38), 14, 14, 6, 6));
+            var tRect = new Rect(tc.X - 46, tc.Y - 16, 92, 38);
+            ctx.DrawRectangle(Vertical(p.PartHi, p.Part), edge, new RoundedRect(tRect, 14, 14, 6, 6));
+            var amount = Math.Clamp(trigger == PadTrigger.Left ? LeftTrigger : RightTrigger, 0, 1);
+            if (amount > 0.02)
+            {
+                var h = tRect.Height * amount;
+                ctx.DrawRectangle(new SolidColorBrush(Glow, 0.5), null,
+                    new RoundedRect(new Rect(tRect.X, tRect.Bottom - h, tRect.Width, h), 6));
+            }
             Text(ctx, tl, tc, 13, p.Glyph);
 
             var bc = Center(bumper);
-            ctx.DrawRectangle(Vertical(p.PartHi, p.Part), edge, new RoundedRect(new Rect(bc.X - 58, bc.Y - 13, 116, 26), 12));
+            var bRect = new RoundedRect(new Rect(bc.X - 58, bc.Y - 13, 116, 26), 12);
+            ctx.DrawRectangle(Vertical(p.PartHi, p.Part), edge, bRect);
+            if (Pressed(bumper)) ctx.DrawRectangle(new SolidColorBrush(Glow, 0.5), new Pen(new SolidColorBrush(Glow), 2), bRect);
             Text(ctx, bl, bc, 12, p.Glyph);
         }
     }
@@ -205,11 +251,15 @@ public sealed class GamepadDiagram : Control
         }
     }
 
-    private static void DrawStick(DrawingContext ctx, Palette p, Point c)
+    private static void DrawStick(DrawingContext ctx, Palette p, Point well, double x, double y, bool clicked)
     {
-        ctx.DrawEllipse(new SolidColorBrush(Colors.Black, 0.35), null, c, 38, 38);
+        ctx.DrawEllipse(new SolidColorBrush(Colors.Black, 0.35), null, well, 38, 38);
+        var c = new Point(well.X + Math.Clamp(x, -1, 1) * 10, well.Y - Math.Clamp(y, -1, 1) * 10);
+        if (clicked || Math.Abs(x) > 0.15 || Math.Abs(y) > 0.15)
+            ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Glow, clicked ? 1 : 0.6), 2.5), well, 37, 37);
         ctx.DrawEllipse(Radial(p.PartHi, p.Part), new Pen(new SolidColorBrush(p.Edge), 1.2), c, 29, 29);
         ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Colors.White, 0.08), 3), c, 21, 21);
+        if (clicked) DrawGlow(ctx, c, 12);
     }
 
     private void DrawDpad(DrawingContext ctx, Palette p)

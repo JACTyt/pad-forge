@@ -4,79 +4,54 @@
              xmlns:l="using:PadForge.App.Services"
              x:Class="PadForge.App.Views.DevicesView"
              x:DataType="vm:DevicesViewModel">
-  <Panel>
-    <ContentControl Content="{Binding Detail}" IsVisible="{Binding IsDetailOpen}" />
+  <Grid ColumnDefinitions="272,*">
+    <!-- Controller list -->
+    <Border BorderBrush="{DynamicResource Pf.Line}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="12,18,12,12">
+        <TextBlock DockPanel.Dock="Top" Classes="title" Margin="6,0,0,12" Text="{l:T 'Контролери'}" />
 
-    <ScrollViewer IsVisible="{Binding !IsDetailOpen}">
-      <StackPanel Margin="32,24" Spacing="16">
-        <TextBlock Classes="h1" Text="{l:T 'Пристрої'}" />
-
-        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HostWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <PathIcon Data="{StaticResource Icon.AlertCircleOutline}" Foreground="#D97706" />
-          <TextBlock Classes="warn" Text="{Binding HostWarning}" />
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding BackendWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <PathIcon Data="{StaticResource Icon.AlertCircleOutline}" Foreground="#D97706" />
-          <TextBlock Classes="warn" Text="{Binding BackendWarning}" />
-        </StackPanel>
-
-        <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsEmpty}" Opacity="0.7">
-          <PathIcon Classes="big" Data="{StaticResource Icon.GamepadVariantOutline}" />
-          <TextBlock VerticalAlignment="Center" Text="{l:T 'Підключіть геймпад (USB або Bluetooth)'}" />
+        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="6,0,6,10">
+          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HostWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <PathIcon Classes="small" Data="{StaticResource Icon.AlertCircleOutline}" Foreground="{DynamicResource Pf.Warn}" />
+            <TextBlock Classes="warn small" Text="{Binding HostWarning}" MaxWidth="220" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding BackendWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <PathIcon Classes="small" Data="{StaticResource Icon.AlertCircleOutline}" Foreground="{DynamicResource Pf.Warn}" />
+            <TextBlock Classes="warn small" Text="{Binding BackendWarning}" MaxWidth="220" />
+          </StackPanel>
+          <TextBlock Classes="muted small" IsVisible="{Binding NoControllers}"
+                     Text="{l:T 'Підключіть геймпад — він з’явиться тут.'}" />
         </StackPanel>
 
-        <ItemsControl ItemsSource="{Binding Tiles}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:DeviceTileViewModel">
-              <Button Classes="tile" Margin="0,0,12,12" Command="{Binding OpenCommand}">
-                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto">
-                  <Border Width="48" Height="48" CornerRadius="12" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                    <PathIcon Classes="big" Data="{Binding Icon}" />
-                  </Border>
-                  <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                      <Ellipse Classes="dot" Classes.on="{Binding IsOn}" Classes.wait="{Binding IsWaiting}" VerticalAlignment="Center" />
-                      <TextBlock Classes="muted" FontSize="12" Text="{Binding Api}" />
-                      <PathIcon Width="14" Height="14" Foreground="#D97706" Data="{StaticResource Icon.AlertCircleOutline}"
-                                IsVisible="{Binding HasDuplicate}" ToolTip.Tip="{Binding DuplicateTip}" />
-                    </StackPanel>
+        <ListBox Classes="devices" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:DeviceRowViewModel">
+              <Grid ColumnDefinitions="Auto,Auto,*,Auto" Height="60">
+                <Border Classes="liveBar" Classes.on="{Binding IsOn}" Classes.wait="{Binding IsWaiting}" />
+                <PathIcon Grid.Column="1" Width="24" Height="24" Margin="10,0" Data="{Binding Icon}"
+                          Opacity="{Binding IsConnected, Converter={x:Static l:Conv.AvailableOpacity}}" />
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <PathIcon Classes="small muted" Data="{StaticResource Icon.SwapHorizontal}" />
+                    <TextBlock Classes="muted small" Text="{Binding Target}" />
+                    <PathIcon Classes="small muted" Margin="4,0,0,0" Data="{StaticResource Icon.TuneVariant}" IsVisible="{Binding HasProfile}" />
+                    <TextBlock Classes="muted small" Text="{Binding Profile}" MaxWidth="80" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding HasProfile}" />
+                    <PathIcon Classes="small" Data="{StaticResource Icon.AutoFix}" Foreground="{DynamicResource Pf.Signal}"
+                              IsVisible="{Binding HasAuto}" ToolTip.Tip="{Binding AutoExe}" />
                   </StackPanel>
-                  <ToggleSwitch Grid.Column="2" OnContent="" OffContent="" IsChecked="{Binding IsEmulating}"
-                                ToolTip.Tip="{l:T 'Емуляція'}" />
-
-                  <WrapPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,12,0,0">
-                    <Border Classes="pill" Margin="0,0,6,4" ToolTip.Tip="{l:T 'Емулюється як'}">
-                      <StackPanel Orientation="Horizontal" Spacing="4">
-                        <PathIcon Width="14" Height="14" Data="{StaticResource Icon.SwapHorizontal}" />
-                        <TextBlock FontSize="12" Text="{Binding Target}" />
-                      </StackPanel>
-                    </Border>
-                    <Border Classes="pill" Margin="0,0,6,4" ToolTip.Tip="{l:T 'Профіль'}"
-                            IsVisible="{Binding Profile, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                      <StackPanel Orientation="Horizontal" Spacing="4">
-                        <PathIcon Width="14" Height="14" Data="{StaticResource Icon.TuneVariant}" />
-                        <TextBlock FontSize="12" Text="{Binding Profile}" MaxWidth="150" TextTrimming="CharacterEllipsis" />
-                      </StackPanel>
-                    </Border>
-                    <Border Classes="pill accent" Margin="0,0,6,4" IsVisible="{Binding HasAuto}" ToolTip.Tip="{Binding AutoExe}">
-                      <StackPanel Orientation="Horizontal" Spacing="4">
-                        <PathIcon Width="14" Height="14" Data="{StaticResource Icon.AutoFix}" />
-                        <TextBlock FontSize="12" Text="{Binding AutoExe}" MaxWidth="110" TextTrimming="CharacterEllipsis" />
-                      </StackPanel>
-                    </Border>
-                  </WrapPanel>
-                  <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Classes="error" FontSize="12" Text="{Binding Error}"
-                             IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                </Grid>
-              </Button>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="3" OnContent="" OffContent="" MinWidth="0" Margin="4,0,0,0"
+                              IsChecked="{Binding IsEmulating}" ToolTip.Tip="{l:T 'Емуляція'}" />
+              </Grid>
             </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </ScrollViewer>
-  </Panel>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <!-- Selected controller -->
+    <ContentControl Grid.Column="1" Content="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+  </Grid>
 </UserControl>
