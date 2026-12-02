@@ -16,12 +16,18 @@ public static class PadLayout
 
     public static bool IsSony(VirtualPadKind kind) => kind is VirtualPadKind.DualShock4 or VirtualPadKind.DualSense;
 
+    /// <summary>Nintendo layout: Xbox-like body, but A right / B bottom, L/R/ZL/ZR, −/+, Home, Capture, GL/GR.</summary>
+    public static bool IsNintendo(VirtualPadKind kind) => kind == VirtualPadKind.Switch2Pro;
+
     public static (string Label, double X, double Y) Describe(VirtualPadKind kind, ControlRef target)
     {
         var sony = IsSony(kind);
 
+        var nintendo = IsNintendo(kind);
         if (target.Kind == ControlKind.Trigger)
-            return target.Index == 0 ? (sony ? "L2" : "LT", 40, 0) : (sony ? "R2" : "RT", 436, 0);
+            return target.Index == 0
+                ? (sony ? "L2" : nintendo ? "ZL" : "LT", 40, 0)
+                : (sony ? "R2" : nintendo ? "ZR" : "RT", 436, 0);
 
         if (target.Kind == ControlKind.Axis)
         {
@@ -62,6 +68,30 @@ public static class PadLayout
             };
         }
 
+        if (nintendo)
+        {
+            return b switch
+            {
+                PadButton.LeftShoulder => ("L", 40, 48),
+                PadButton.RightShoulder => ("R", 436, 48),
+                PadButton.Guide => ("Home", 238, 58),
+                PadButton.Back => ("−", 168, 110),
+                PadButton.Start => ("+", 308, 110),
+                PadButton.Misc => ("Capture", 238, 110),
+                PadButton.Paddle1 => ("GL", 24, 250),
+                PadButton.Paddle2 => ("GR", 452, 250),
+                PadButton.North => ("X", 408, 92),
+                PadButton.West => ("Y", 352, 134),
+                PadButton.East => ("A", 464, 134),
+                PadButton.South => ("B", 408, 176),
+                _ => Xbox(b, target),
+            };
+        }
+        return Xbox(b, target);
+    }
+
+    private static (string Label, double X, double Y) Xbox(PadButton b, ControlRef target)
+    {
         return b switch
         {
             PadButton.LeftShoulder => ("LB", 40, 48),

@@ -60,6 +60,10 @@ public sealed class GamepadDiagram : Control
         Color.Parse("#373B44"), Color.Parse("#181B20"), Color.Parse("#0C0D10"), Color.Parse("#262A31"),
         Color.Parse("#1B1E23"), Color.Parse("#4B505B"), Color.Parse("#D5D8DE"), Color.Parse("#9AA0AA"));
 
+    private static readonly Palette Switch2 = new(
+        Color.Parse("#33363C"), Color.Parse("#141619"), Color.Parse("#0A0B0D"), Color.Parse("#25282D"),
+        Color.Parse("#1B1D21"), Color.Parse("#4A4E56"), Color.Parse("#E2E4E8"), Color.Parse("#C3C7CE"));
+
     private static readonly Palette DualSense = new(
         Color.Parse("#FAFBFC"), Color.Parse("#D5D9E0"), Color.Parse("#9CA3AF"), Color.Parse("#1C1F24"),
         Color.Parse("#25282E"), Color.Parse("#5A606B"), Color.Parse("#E8EAEE"), Color.Parse("#B8BEC8"));
@@ -88,6 +92,7 @@ public sealed class GamepadDiagram : Control
         {
             VirtualPadKind.DualSense => DualSense,
             VirtualPadKind.DualShock4 => Ds4,
+            VirtualPadKind.Switch2Pro => Switch2,
             _ => Xbox,
         };
 
@@ -100,11 +105,13 @@ public sealed class GamepadDiagram : Control
         DrawStick(context, p, Center(PadButton.RightStick), RightX, RightY, Pressed(PadButton.RightStick));
         DrawDpad(context, p);
         DrawFaceButtons(context, p, sony);
+        if (PadLayout.IsNintendo(Kind)) DrawPaddles(context, p);
 
-        foreach (var b in new[] { PadButton.Back, PadButton.Start, PadButton.Guide, PadButton.Misc, PadButton.Touchpad })
+        foreach (var b in new[] { PadButton.Back, PadButton.Start, PadButton.Guide, PadButton.Misc, PadButton.Touchpad, PadButton.Paddle1, PadButton.Paddle2 })
         {
             if (!Pressed(b)) continue;
             if (b == PadButton.Touchpad && !sony) continue;
+            if (b is PadButton.Paddle1 or PadButton.Paddle2 && !PadLayout.IsNintendo(Kind)) continue;
             DrawGlow(context, Center(b), b == PadButton.Touchpad ? 22 : 13);
         }
         foreach (var b in new[] { PadButton.DpadUp, PadButton.DpadDown, PadButton.DpadLeft, PadButton.DpadRight,
@@ -146,12 +153,10 @@ public sealed class GamepadDiagram : Control
     private void DrawShoulders(DrawingContext ctx, Palette p, bool sony)
     {
         var edge = new Pen(new SolidColorBrush(p.Edge), 1.2);
-        foreach (var (trigger, bumper, tl, bl) in new[]
-                 {
-                     (PadTrigger.Left, PadButton.LeftShoulder, sony ? "L2" : "LT", sony ? "L1" : "LB"),
-                     (PadTrigger.Right, PadButton.RightShoulder, sony ? "R2" : "RT", sony ? "R1" : "RB"),
-                 })
+        foreach (var (trigger, bumper) in new[] { (PadTrigger.Left, PadButton.LeftShoulder), (PadTrigger.Right, PadButton.RightShoulder) })
         {
+            var tl = PadLayout.Describe(Kind, ControlRef.Trigger(trigger)).Label;
+            var bl = PadLayout.Describe(Kind, ControlRef.Button(bumper)).Label;
             var tc = CenterOf(ControlRef.Trigger(trigger));
             var tRect = new Rect(tc.X - 46, tc.Y - 16, 92, 38);
             ctx.DrawRectangle(Vertical(p.PartHi, p.Part), edge, new RoundedRect(tRect, 14, 14, 6, 6));
@@ -240,6 +245,17 @@ public sealed class GamepadDiagram : Control
             Text(ctx, "PS", ps, 9, p.Glyph);
             if (Kind == VirtualPadKind.DualSense) Pill(PadButton.Misc, 26, 9, null);
         }
+        else if (PadLayout.IsNintendo(Kind))
+        {
+            Pill(PadButton.Back, 22, 22, "−");
+            Pill(PadButton.Start, 22, 22, "+");
+            var cap = Center(PadButton.Misc);
+            ctx.DrawRectangle(Vertical(p.PartHi, p.Part), edge, new RoundedRect(new Rect(cap.X - 9, cap.Y - 9, 18, 18), 4));
+            ctx.DrawEllipse(null, new Pen(new SolidColorBrush(p.Glyph), 1.2), cap, 4, 4);
+            var home = Center(PadButton.Guide);
+            ctx.DrawEllipse(Radial(p.PartHi, p.Part), new Pen(new SolidColorBrush(p.Edge), 1.2), home, 15, 15);
+            Text(ctx, "⌂", home, 15, p.Glyph);
+        }
         else
         {
             Pill(PadButton.Back, 22, 22, "⧉");
@@ -308,6 +324,7 @@ public sealed class GamepadDiagram : Control
             var c = Center(b);
             ctx.DrawEllipse(disc, edge, c, 19, 19);
             if (sony) DrawSonySymbol(ctx, b, c, Kind == VirtualPadKind.DualSense);
+            else if (PadLayout.IsNintendo(Kind)) Text(ctx, PadLayout.Describe(Kind, ControlRef.Button(b)).Label, c, 16, p.Ink);
             else
             {
                 var (letter, color) = b switch
@@ -319,6 +336,18 @@ public sealed class GamepadDiagram : Control
                 };
                 Text(ctx, letter, c, 17, Color.Parse(color));
             }
+        }
+    }
+
+    /// <summary>GL/GR back buttons, drawn as small tabs at the bottom of the grips.</summary>
+    private void DrawPaddles(DrawingContext ctx, Palette p)
+    {
+        var edge = new Pen(new SolidColorBrush(p.Edge), 1);
+        foreach (var b in new[] { PadButton.Paddle1, PadButton.Paddle2 })
+        {
+            var c = Center(b);
+            ctx.DrawRectangle(Vertical(p.PartHi, p.Part), edge, new RoundedRect(new Rect(c.X - 17, c.Y - 9, 34, 18), 9));
+            Text(ctx, PadLayout.Describe(Kind, ControlRef.Button(b)).Label, c, 9, p.Glyph);
         }
     }
 

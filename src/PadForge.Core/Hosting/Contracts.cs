@@ -13,6 +13,9 @@ public sealed record DeviceAssignment
     public bool Hide { get; init; }
     /// <summary>Emulate automatically whenever the device is connected.</summary>
     public bool Enabled { get; init; }
+
+    /// <summary>Experimental: present the virtual pad as this specific model (same protocol, other VID:PID); null = stock.</summary>
+    public PadModel? Model { get; init; }
 }
 
 /// <summary>Settings owned by the emulation host (persisted in <c>emulation.json</c>).</summary>

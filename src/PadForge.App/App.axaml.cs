@@ -43,12 +43,23 @@ public sealed class App : Application
                 LogUiError(paths, e.Exception);
                 Toasts.Error(e.Exception.Message, L.F("Несподівана помилка ({0})", e.Exception.GetType().Name));
             };
+            // A fatal crash must not leave a dead icon in the tray (Windows only removes those on mouse-over).
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            {
+                if (e.ExceptionObject is Exception ex) LogUiError(paths, ex);
+                RemoveTrayIcon();
+            };
             TaskScheduler.UnobservedTaskException += (_, e) =>
             {
                 e.SetObserved();
                 Toasts.Error(e.Exception.GetBaseException().Message);
             };
-            desktop.ShutdownRequested += (_, _) => _services?.Dispose();
+            // Also on Windows sign-out and installer upgrades (Restart Manager): leave no icon behind.
+            desktop.ShutdownRequested += (_, _) =>
+            {
+                RemoveTrayIcon();
+                _services?.Dispose();
+            };
 
             _idleIcon = AppIcon.Create();
             _activeIcon = AppIcon.Create(active: true);
@@ -197,12 +208,30 @@ public sealed class App : Application
         if (_services?.Settings.CloseToTray != true) Exit(stopEmulation: true);
     }
 
+    /// <summary><c>PadForge.exe --exit</c> from another process (installer, scripts): quit cleanly, agent included.</summary>
+    public void RequestExit() => Dispatcher.UIThread.Post(() => Exit(stopEmulation: true));
+
+    private void RemoveTrayIcon()
+    {
+        try
+        {
+            if (_tray is null) return;
+            _tray.IsVisible = false;
+            _tray.Dispose();
+            _tray = null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+        {
+            // Best effort while the process is going down.
+        }
+    }
+
     /// <param name="stopEmulation">Agent mode: also stop the agent. In-process emulation always stops with the UI.</param>
     public void Exit(bool stopEmulation)
     {
         if (stopEmulation && _services?.IsAgent == true) _services.Host.Shutdown();
         _trayTimer?.Stop();
-        if (_tray is not null) _tray.IsVisible = false;
+        RemoveTrayIcon();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.TryShutdown(0);
     }
 }

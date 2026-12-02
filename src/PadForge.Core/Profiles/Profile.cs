@@ -11,6 +11,7 @@ public enum VirtualPadKind
     [JsonStringEnumMemberName("xboxone")] XboxOne,
     [JsonStringEnumMemberName("xboxseries")] XboxSeries,
     [JsonStringEnumMemberName("dinput")] GenericDInput,
+    [JsonStringEnumMemberName("ns2pro")] Switch2Pro,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DeadzoneShape>))]
@@ -35,6 +36,10 @@ public sealed class Profile
     public List<MapRule> Map { get; set; } = [];
     public List<Layer> Layers { get; set; } = [];
     public FeedbackSettings Feedback { get; set; } = new();
+
+    /// <summary>Runtime only (from the device assignment, never saved): the model the virtual pad poses as.</summary>
+    [JsonIgnore]
+    public PadModel? Model { get; set; }
 }
 
 public sealed class SourceSelector

@@ -9,6 +9,8 @@
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- Source-generated P/Invoke (LibraryImport) for the tray clean-up. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\PadForge.Engine\PadForge.Engine.csproj" />

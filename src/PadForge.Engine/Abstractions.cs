@@ -54,6 +54,9 @@ public interface IVirtualPad : IDisposable
     /// <summary>XInput slot taken by this pad (0..3), if any — readers must skip it.</summary>
     int? XInputSlot { get; }
 
+    /// <summary>The specific model (VID:PID) this pad poses as; null = the kind's stock identity.</summary>
+    PadModel? Model => null;
+
     void Submit(in PadState state);
 
     /// <summary>Raised on the backend's thread when the game sends rumble/LED.</summary>
@@ -70,4 +73,7 @@ public interface IOutputBackend : IDisposable
     bool Supports(VirtualPadKind kind);
 
     IVirtualPad Create(VirtualPadKind kind);
+
+    /// <summary>Creates a pad posing as <paramref name="model"/> (same protocol, other VID:PID) when the backend can.</summary>
+    IVirtualPad Create(VirtualPadKind kind, PadModel? model) => Create(kind);
 }

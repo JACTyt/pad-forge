@@ -6,10 +6,34 @@ using Vortice.DirectInput;
 
 namespace PadForge.Engine.Input;
 
+/// <summary>Absolute axes a DirectInput device actually has.</summary>
+[Flags]
+internal enum DiAxes
+{
+    None = 0,
+    X = 1,
+    Y = 2,
+    Z = 4,
+    Rx = 8,
+    Ry = 16,
+    Rz = 32,
+    Slider0 = 64,
+    Slider1 = 128,
+    All = X | Y | Z | Rx | Ry | Rz | Slider0 | Slider1,
+}
+
+/// <summary>Raw axis values, 0..65535 (centre 32767).</summary>
+internal readonly record struct DiAxisValues(int X, int Y, int Z, int Rx, int Ry, int Rz, int Slider0, int Slider1);
+
 /// <summary>
-/// DirectInput8 game controllers (joysticks, wheels, legacy gamepads).
-/// Default layout: X/Y → left stick, Z/Rz → right stick, Rx/Ry → Aux0/Aux1, sliders → Aux2/Aux3,
-/// POV0 → D-pad, buttons 0..31 → button0..button31 (Xbox DInput order: A, B, X, Y, LB, RB, Back, Start, LS, RS).
+/// DirectInput8 game controllers (joysticks, wheels, legacy gamepads). The axis layout depends on which axes exist:
+/// <list type="bullet">
+/// <item>Z + Rz (DualShock, most generic pads): X/Y → left stick, Z/Rz → right stick, Rx/Ry → Aux0/Aux1.</item>
+/// <item>Rx + Ry without Rz (Xbox-compatible pads over DirectInput): Rx/Ry → right stick, and Z carries both
+/// triggers on one axis (LT above centre, RT below).</item>
+/// </list>
+/// Missing axes read as centred (0), never as fully deflected. Sliders → Aux2/Aux3, POV0 → D-pad,
+/// buttons 0..31 → button0..button31 (Xbox DInput order: A, B, X, Y, LB, RB, Back, Start, LS, RS).
 /// Remap anything device-specific in the profile.
 /// </summary>
 public sealed class DirectInputProvider : IInputProvider
@@ -60,7 +84,7 @@ public sealed class DirectInputProvider : IInputProvider
                 // Some drivers reject range changes; Norm() then assumes the default 0..65535.
             }
             device.Acquire().CheckError();
-            return new DirectInputDevice(Describe(instance, device), device);
+            return new DirectInputDevice(Describe(instance, device), device, PresentAxes(device));
         }
         catch (SharpGenException)
         {
@@ -98,9 +122,70 @@ public sealed class DirectInputProvider : IInputProvider
         return ((ushort)(b[0] | b[1] << 8), (ushort)(b[2] | b[3] << 8));
     }
 
+    /// <summary>Which absolute axes the device reports; all of them if the driver will not say.</summary>
+    private static DiAxes PresentAxes(IDirectInputDevice8 device)
+    {
+        try
+        {
+            var axes = DiAxes.None;
+            var sliders = 0;
+            foreach (var o in device.GetObjects(DeviceObjectTypeFlags.AbsoluteAxis))
+            {
+                var t = o.ObjectType;
+                if (t == ObjectGuid.XAxis) axes |= DiAxes.X;
+                else if (t == ObjectGuid.YAxis) axes |= DiAxes.Y;
+                else if (t == ObjectGuid.ZAxis) axes |= DiAxes.Z;
+                else if (t == ObjectGuid.RxAxis) axes |= DiAxes.Rx;
+                else if (t == ObjectGuid.RyAxis) axes |= DiAxes.Ry;
+                else if (t == ObjectGuid.RzAxis) axes |= DiAxes.Rz;
+                else if (t == ObjectGuid.Slider) axes |= sliders++ == 0 ? DiAxes.Slider0 : DiAxes.Slider1;
+            }
+            return axes == DiAxes.None ? DiAxes.All : axes;
+        }
+        catch (SharpGenException)
+        {
+            return DiAxes.All;
+        }
+    }
+
+    /// <summary>Raw DirectInput axes → pad axes and triggers, by the layout the present axes imply.</summary>
+    internal static void MapAxes(ref PadState state, DiAxes present, in DiAxisValues v)
+    {
+        state.Set(PadAxis.LeftX, Axis(present, DiAxes.X, v.X));
+        state.Set(PadAxis.LeftY, -Axis(present, DiAxes.Y, v.Y));
+
+        var hasZRz = (present & (DiAxes.Z | DiAxes.Rz)) == (DiAxes.Z | DiAxes.Rz);
+        var hasRxRy = (present & (DiAxes.Rx | DiAxes.Ry)) == (DiAxes.Rx | DiAxes.Ry);
+        if (!hasZRz && hasRxRy)
+        {
+            // Xbox-compatible pad: right stick on Rx/Ry, both triggers share Z.
+            state.Set(PadAxis.RightX, Axis(present, DiAxes.Rx, v.Rx));
+            state.Set(PadAxis.RightY, -Axis(present, DiAxes.Ry, v.Ry));
+            var z = Axis(present, DiAxes.Z, v.Z);
+            state.Set(PadTrigger.Left, Math.Max(0f, z));
+            state.Set(PadTrigger.Right, Math.Max(0f, -z));
+            state.Set(PadAxis.Aux0, 0f);
+            state.Set(PadAxis.Aux1, 0f);
+        }
+        else
+        {
+            state.Set(PadAxis.RightX, Axis(present, DiAxes.Z, v.Z));
+            state.Set(PadAxis.RightY, -Axis(present, DiAxes.Rz, v.Rz));
+            state.Set(PadAxis.Aux0, Axis(present, DiAxes.Rx, v.Rx));
+            state.Set(PadAxis.Aux1, Axis(present, DiAxes.Ry, v.Ry));
+            state.Set(PadTrigger.Left, 0f);
+            state.Set(PadTrigger.Right, 0f);
+        }
+        state.Set(PadAxis.Aux2, Axis(present, DiAxes.Slider0, v.Slider0));
+        state.Set(PadAxis.Aux3, Axis(present, DiAxes.Slider1, v.Slider1));
+    }
+
+    /// <summary>Default DirectInput axis range 0..65535 → −1..1; a missing axis is centred.</summary>
+    private static float Axis(DiAxes present, DiAxes axis, int raw) => (present & axis) != 0 ? raw / 32767.5f - 1f : 0f;
+
     public void Dispose() => _dinput.Dispose();
 
-    private sealed class DirectInputDevice(InputDeviceInfo info, IDirectInputDevice8 device) : IInputDevice
+    private sealed class DirectInputDevice(InputDeviceInfo info, IDirectInputDevice8 device, DiAxes axes) : IInputDevice
     {
         private JoystickState _js = new();
 
@@ -111,14 +196,8 @@ public sealed class DirectInputProvider : IInputProvider
             if (!Poll()) return false;
             var js = _js;
 
-            state.Set(PadAxis.LeftX, Norm(js.X));
-            state.Set(PadAxis.LeftY, -Norm(js.Y));
-            state.Set(PadAxis.RightX, Norm(js.Z));
-            state.Set(PadAxis.RightY, -Norm(js.RotationZ));
-            state.Set(PadAxis.Aux0, Norm(js.RotationX));
-            state.Set(PadAxis.Aux1, Norm(js.RotationY));
-            state.Set(PadAxis.Aux2, Norm(js.Sliders[0]));
-            state.Set(PadAxis.Aux3, Norm(js.Sliders[1]));
+            MapAxes(ref state, axes,
+                new DiAxisValues(js.X, js.Y, js.Z, js.RotationX, js.RotationY, js.RotationZ, js.Sliders[0], js.Sliders[1]));
 
             var buttons = js.Buttons;
             uint mask = 0;
@@ -163,9 +242,6 @@ public sealed class DirectInputProvider : IInputProvider
             }
             return false;
         }
-
-        /// <summary>Default DirectInput axis range 0..65535 → −1..1.</summary>
-        private static float Norm(int v) => v / 32767.5f - 1f;
 
         public void SetFeedback(in FeedbackCommand command)
         {

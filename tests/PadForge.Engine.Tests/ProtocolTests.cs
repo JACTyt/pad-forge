@@ -1,3 +1,4 @@
+using PadForge.Core;
 using PadForge.Core.Feedback;
 using PadForge.Core.Profiles;
 using PadForge.Engine.Input;
@@ -45,6 +46,45 @@ public class ProtocolTests
         Assert.Equal((ushort)0x09CC, pid);
 
         Assert.Equal((null, null), DirectInputProvider.ParseProductGuid(Guid.NewGuid()));
+    }
+
+    private const int Centre = 32767, Max = 65535, Min = 0;
+
+    [Fact]
+    public void DirectInput_XboxLayout_RightStickOnRxRy_TriggersShareZ()
+    {
+        // Xbox-compatible pad over DirectInput: X, Y, Z, Rx, Ry — no Rz.
+        const DiAxes axes = DiAxes.X | DiAxes.Y | DiAxes.Z | DiAxes.Rx | DiAxes.Ry;
+        var s = new PadState();
+
+        DirectInputProvider.MapAxes(ref s, axes, new DiAxisValues(Centre, Centre, Max, Max, Min, 0, 0, 0)); // LT pulled
+        Assert.Equal(1f, s.Get(PadAxis.RightX), 3);
+        Assert.Equal(1f, s.Get(PadAxis.RightY), 3);   // Ry up (0) = stick up
+        Assert.Equal(1f, s.LeftTrigger, 3);
+        Assert.Equal(0f, s.RightTrigger);
+
+        DirectInputProvider.MapAxes(ref s, axes, new DiAxisValues(Centre, Centre, Min, Centre, Centre, 0, 0, 0)); // RT pulled
+        Assert.Equal(0f, s.LeftTrigger);
+        Assert.Equal(1f, s.RightTrigger, 3);
+        Assert.Equal(0f, s.Get(PadAxis.RightX), 3);
+        Assert.Equal(0f, s.Get(PadAxis.RightY), 3);   // the missing Rz never pins the stick
+    }
+
+    [Fact]
+    public void DirectInput_GenericLayout_RightStickOnZRz_MissingAxesCentred()
+    {
+        // DualShock-style: X, Y, Z, Rz (+ Rx/Ry analog triggers) — unchanged layout.
+        var s = new PadState();
+        DirectInputProvider.MapAxes(ref s, DiAxes.All, new DiAxisValues(Centre, Centre, Max, Min, Max, Min, Centre, Centre));
+        Assert.Equal(1f, s.Get(PadAxis.RightX), 3);
+        Assert.Equal(1f, s.Get(PadAxis.RightY), 3);
+        Assert.Equal(-1f, s.Get(PadAxis.Aux0), 3);
+        Assert.Equal(1f, s.Get(PadAxis.Aux1), 3);
+
+        // Only X/Y present: everything else reads centred, not -1/+1.
+        DirectInputProvider.MapAxes(ref s, DiAxes.X | DiAxes.Y, new DiAxisValues(Centre, Centre, 0, 0, 0, 0, 0, 0));
+        foreach (var a in new[] { PadAxis.RightX, PadAxis.RightY, PadAxis.Aux0, PadAxis.Aux1, PadAxis.Aux2, PadAxis.Aux3 })
+            Assert.Equal(0f, s.Get(a));
     }
 
     [Theory]

@@ -11,6 +11,7 @@ public static class DisplayNames
         VirtualPadKind.DualSense => "DualSense",
         VirtualPadKind.XboxOne => "Xbox One",
         VirtualPadKind.XboxSeries => "Xbox Series X|S",
+        VirtualPadKind.Switch2Pro => "Switch 2 Pro",
         VirtualPadKind.GenericDInput => L.T("DirectInput-геймпад"),
         _ => kind.ToString(),
     };

@@ -147,7 +147,8 @@ public sealed class EmulationService : IEmulationHost
                 return null;
             }
 
-            if (session is not null && session.VirtualPad.Kind == assignment.Target && HideState(session) == assignment.Hide)
+            if (session is not null && session.VirtualPad.Kind == assignment.Target && HideState(session) == assignment.Hide
+                && Equals(session.VirtualPad.Model, EffectiveModel(assignment, assignment.Target)))
             {
                 SaveAssignment(assignment);
                 Reapply(session);
@@ -352,6 +353,7 @@ public sealed class EmulationService : IEmulationHost
                 if (current?.AutoExe == _foregroundExe && current?.FileName == match.FileName) return;
                 var profile = match.Profile;
                 profile.HideSource = AssignmentFor(deviceId).Hide;
+                profile.Model = EffectiveModel(AssignmentFor(deviceId), profile.Target);
                 ApplyProfile(session, profile, new ActiveProfile(match.FileName, profile.Name, _foregroundExe));
             }
             else if (current?.AutoExe is not null)
@@ -371,7 +373,8 @@ public sealed class EmulationService : IEmulationHost
     private void ApplyProfile(EmulationSession session, Profile profile, ActiveProfile active)
     {
         var compiled = CompiledProfile.Compile(profile);
-        if (profile.Target == session.VirtualPad.Kind && profile.HideSource == HideState(session))
+        if (profile.Target == session.VirtualPad.Kind && profile.HideSource == HideState(session)
+            && Equals(profile.Model, session.VirtualPad.Model))
         {
             session.SetProfile(compiled);
         }
@@ -382,6 +385,10 @@ public sealed class EmulationService : IEmulationHost
         }
         _active[session.SourceId] = active;
     }
+
+    /// <summary>The assignment's model when it fits the pad kind actually emulated (e.g. not after auto-switching to DS4).</summary>
+    private static PadModel? EffectiveModel(DeviceAssignment a, VirtualPadKind target) =>
+        a.Model is { } m && m.Kind == target && ControllerModels.IsCompatible(target, m) ? m : null;
 
     private static bool IsKeyboard(string deviceId) => deviceId == Input.KeyboardMouseProvider.DeviceId;
 
@@ -402,6 +409,7 @@ public sealed class EmulationService : IEmulationHost
         }
         profile.Target = target;
         profile.HideSource = a.Hide;
+        profile.Model = EffectiveModel(a, target);
         return (profile, new ActiveProfile(a.ProfileFile, profile.Name, null));
     }
 
@@ -421,7 +429,7 @@ public sealed class EmulationService : IEmulationHost
         if (_engine.Inputs.Find<Input.KeyboardMouseProvider>() is { } keyboard) keyboard.ActiveLayoutPath = path ?? keyboard.LayoutPath;
 
         var name = path is null ? DefaultProfileName : KeyboardMouseLayout.Load(path).Name ?? Path.GetFileNameWithoutExtension(path);
-        var profile = new Profile { Name = name, Target = target, HideSource = a.Hide };
+        var profile = new Profile { Name = name, Target = target, HideSource = a.Hide, Model = EffectiveModel(a, target) };
         return (profile, new ActiveProfile(file, name, null));
     }
 

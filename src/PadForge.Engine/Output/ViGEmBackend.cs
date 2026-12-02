@@ -10,7 +10,11 @@ using PadForge.Core.Profiles;
 
 namespace PadForge.Engine.Output;
 
-/// <summary>ViGEmBus backend: virtual Xbox 360 and DualShock 4 (driver is end-of-life but still works).</summary>
+/// <summary>
+/// ViGEmBus backend: virtual Xbox 360 and DualShock 4 (driver is end-of-life but still works), optionally posing as
+/// another model of the same protocol (custom VID:PID). "Xbox Series X|S" is an Xbox 360 pad with the Series VID:PID:
+/// games get XInput, Steam/SDL name it by its id; there is no Share button and no impulse triggers.
+/// </summary>
 public sealed class ViGEmBackend : IOutputBackend
 {
     private readonly ViGEmClient? _client;
@@ -40,15 +44,24 @@ public sealed class ViGEmBackend : IOutputBackend
     public string? UnavailableReason { get; }
 
     public bool Supports(VirtualPadKind kind) =>
-        _client is not null && kind is VirtualPadKind.Xbox360 or VirtualPadKind.DualShock4;
+        _client is not null && kind is VirtualPadKind.Xbox360 or VirtualPadKind.DualShock4 or VirtualPadKind.XboxSeries;
 
-    public IVirtualPad Create(VirtualPadKind kind)
+    public IVirtualPad Create(VirtualPadKind kind) => Create(kind, null);
+
+    public IVirtualPad Create(VirtualPadKind kind, PadModel? model)
     {
         if (_client is null) throw new InvalidOperationException(UnavailableReason);
+        if (model is not null && model.Kind != kind) model = null; // a model only applies to its own protocol
         return kind switch
         {
-            VirtualPadKind.Xbox360 => new Xbox360Pad(_client.CreateXbox360Controller()),
-            VirtualPadKind.DualShock4 => new DualShock4Pad(_client.CreateDualShock4Controller()),
+            VirtualPadKind.Xbox360 => new Xbox360Pad(model is null
+                ? _client.CreateXbox360Controller()
+                : _client.CreateXbox360Controller(model.Vid, model.Pid), kind, model),
+            VirtualPadKind.XboxSeries => new Xbox360Pad(
+                _client.CreateXbox360Controller(ControllerModels.XboxSeries.Vid, ControllerModels.XboxSeries.Pid), kind, null),
+            VirtualPadKind.DualShock4 => new DualShock4Pad(model is null
+                ? _client.CreateDualShock4Controller()
+                : _client.CreateDualShock4Controller(model.Vid, model.Pid), model),
             _ => throw new NotSupportedException($"{Name} cannot emulate {kind}."),
         };
     }
@@ -61,9 +74,11 @@ public sealed class ViGEmBackend : IOutputBackend
     {
         private readonly IXbox360Controller _pad;
 
-        public Xbox360Pad(IXbox360Controller pad)
+        public Xbox360Pad(IXbox360Controller pad, VirtualPadKind kind, PadModel? model)
         {
             _pad = pad;
+            Kind = kind;
+            Model = model;
             _pad.AutoSubmitReport = false;
             _pad.FeedbackReceived += OnFeedback;
             _pad.Connect();
@@ -71,7 +86,8 @@ public sealed class ViGEmBackend : IOutputBackend
 
         private int? _slot;
 
-        public VirtualPadKind Kind => VirtualPadKind.Xbox360;
+        public VirtualPadKind Kind { get; }
+        public PadModel? Model { get; }
 
         /// <summary>The driver reports the XInput slot a moment after Connect: query until known.</summary>
         public int? XInputSlot
@@ -147,9 +163,10 @@ public sealed class ViGEmBackend : IOutputBackend
         private readonly Thread _feedbackThread;
         private volatile bool _disposed;
 
-        public DualShock4Pad(IDualShock4Controller pad)
+        public DualShock4Pad(IDualShock4Controller pad, PadModel? model)
         {
             _pad = pad;
+            Model = model;
             _pad.AutoSubmitReport = false;
             _pad.Connect();
             _feedbackThread = new Thread(FeedbackLoop) { Name = "PadForge DS4 feedback", IsBackground = true };
@@ -157,6 +174,7 @@ public sealed class ViGEmBackend : IOutputBackend
         }
 
         public VirtualPadKind Kind => VirtualPadKind.DualShock4;
+        public PadModel? Model { get; }
         public int? XInputSlot => null;
         public event Action<FeedbackCommand>? Feedback;
 

@@ -32,8 +32,8 @@ public sealed partial class DriversViewModel(AppServices services) : PageViewMod
             {
                 var viiper = b.Name == "VIIPER";
                 Drivers.Add(new DriverStatus(b.Name,
-                    viiper ? L.T("Віртуальний DualSense (PS5). Потрібні сервер VIIPER і драйвер usbip-win2 (встановлюється разом із VIIPER).")
-                           : L.T("Віртуальні Xbox 360 і DualShock 4"),
+                    viiper ? L.T("Віртуальні DualSense (PS5) і Switch 2 Pro. Потрібні сервер VIIPER і драйвер usbip-win2 (встановлюється разом із VIIPER).")
+                           : L.T("Віртуальні Xbox 360, DualShock 4 і Xbox Series X|S (експериментально, як Xbox 360 з ID Series)"),
                     b.UnavailableReason is null,
                     b.UnavailableReason is null ? L.T("Встановлено, працює")
                         : viiper ? L.T("Сервер VIIPER не запущено. Встановіть: winget install Alia5.VIIPER — і запустіть (автозапуск налаштовує його інсталятор).")

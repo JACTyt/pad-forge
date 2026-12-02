@@ -30,9 +30,11 @@ public sealed class EmulationServiceTests : IDisposable
         public string? UnavailableReason => null;
         public bool Supports(VirtualPadKind kind) => kind is VirtualPadKind.Xbox360 or VirtualPadKind.DualShock4;
 
-        public IVirtualPad Create(VirtualPadKind kind)
+        public IVirtualPad Create(VirtualPadKind kind) => Create(kind, null);
+
+        public IVirtualPad Create(VirtualPadKind kind, PadModel? model)
         {
-            var pad = new FakeVirtualPad(kind);
+            var pad = new FakeVirtualPad(kind, model);
             Created.Add(pad);
             return pad;
         }
@@ -237,6 +239,32 @@ public sealed class EmulationServiceTests : IDisposable
             svc.OnForegroundChanged("game.exe");
             Assert.Null(svc.GetSession(Input.KeyboardMouseProvider.DeviceId, false)!.AutoExe);
         }
+    }
+
+    [Fact]
+    public void Model_ReachesBackend_ChangingItReplugs_ForeignModelIgnored()
+    {
+        AddDevice();
+        var f310 = ControllerModels.For(VirtualPadKind.Xbox360).First(m => m.Vid == 0x046D);
+        using var svc = CreateService();
+
+        svc.Apply(new DeviceAssignment { DeviceId = "fake:0", Model = f310, Enabled = true });
+        Assert.Equal(f310, _backend.Created[^1].Model);
+
+        // Same model again: hot path, no new virtual pad.
+        svc.Apply(svc.GetAssignment("fake:0") with { ProfileFile = null });
+        Assert.Single(_backend.Created);
+
+        // Stock identity: re-plug without a model.
+        svc.Apply(svc.GetAssignment("fake:0") with { Model = null });
+        Assert.Equal(2, _backend.Created.Count);
+        Assert.Null(_backend.Created[^1].Model);
+
+        // A DS4-class model never reaches an Xbox 360 pad.
+        var ds4Model = ControllerModels.For(VirtualPadKind.DualShock4)[0];
+        svc.Apply(svc.GetAssignment("fake:0") with { Model = ds4Model });
+        Assert.Null(_backend.Created[^1].Model);
+        Assert.Equal(VirtualPadKind.Xbox360, svc.GetSession("fake:0", false)!.Kind);
     }
 
     [Fact]

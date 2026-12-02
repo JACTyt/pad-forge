@@ -89,6 +89,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\PadForge.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
+; Close the window/tray app cleanly first: a killed process leaves a dead icon in the tray.
+Filename: "{app}\PadForge.exe"; Parameters: "--exit"; Flags: runhidden waituntilterminated; RunOnceId: "CloseApp"
 ; Stop the agent gracefully and unhide any devices PadForge hid, so no controller stays invisible.
 Filename: "{app}\PadForge.Agent.exe"; Parameters: "--shutdown"; Flags: runhidden waituntilterminated; RunOnceId: "StopAgent"
 
@@ -124,7 +126,10 @@ var
   ResultCode: Integer;
 begin
   Result := '';
-  // Upgrade: stop a running agent first (it unhides devices on exit).
+  // Upgrade: close the running app cleanly (a killed process leaves a dead tray icon), then the agent.
+  if FileExists(ExpandConstant('{app}\PadForge.exe')) then
+    ExecAsOriginalUser(ExpandConstant('{app}\PadForge.exe'), '--exit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  // Stop a running agent (it unhides devices on exit).
   if FileExists(ExpandConstant('{app}\PadForge.Agent.exe')) then
     ExecAsOriginalUser(ExpandConstant('{app}\PadForge.Agent.exe'), '--shutdown', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;

@@ -19,11 +19,38 @@ public sealed partial class TargetCardViewModel(VirtualPadKind kind, bool availa
     public string Name { get; } = kind.ToDisplayName();
     public bool IsAvailable { get; } = available;
 
-    public string Note => IsAvailable ? ""
-        : Kind == VirtualPadKind.DualSense ? L.T("потрібен VIIPER")
-        : L.T("у розробці");
+    public string Note => !IsAvailable
+        ? Kind is VirtualPadKind.DualSense or VirtualPadKind.Switch2Pro ? L.T("потрібен VIIPER") : L.T("у розробці")
+        : IsExperimental ? L.T("експериментально") : "";
+
+    /// <summary>Xbox Series X|S is an Xbox 360 pad with the Series VID:PID — works for XInput games, not a GIP device.</summary>
+    public bool IsExperimental => Kind == VirtualPadKind.XboxSeries;
+
+    /// <summary>Hover text: what the game gets with this type and what it needs; unavailable types also say why.</summary>
+    public string Tip
+    {
+        get
+        {
+            var about = Kind switch
+            {
+                VirtualPadKind.Xbox360 => L.T("Xbox 360 через ViGEmBus. Найсумісніший варіант: XInput, вібрація; працює майже в усіх іграх для ПК."),
+                VirtualPadKind.XboxSeries => L.T("Експериментально: Xbox 360 з ідентифікатором Xbox Series (045E:0B12). Ігри бачать XInput, Steam — «Xbox Series X Controller». Без кнопки Share та імпульсних тригерів."),
+                VirtualPadKind.DualShock4 => L.T("DualShock 4 через ViGEmBus. Значки PlayStation у грах, тачпад, світлова панель і вібрація; для ігор з підтримкою DS4 та PS Remote Play."),
+                VirtualPadKind.DualSense => L.T("DualSense (PS5) через VIIPER. Значки PlayStation, тачпад, гіроскоп, світлова панель і вібрація."),
+                VirtualPadKind.Switch2Pro => L.T("Nintendo Switch 2 Pro Controller через VIIPER. Розкладка Nintendo: A праворуч, B знизу; ZL/ZR цифрові."),
+                _ => Name,
+            };
+            return IsAvailable ? about : $"{about}\n\n{Note}";
+        }
+    }
 
     [ObservableProperty] private bool _isSelected;
+}
+
+/// <summary>An entry of the "model" drop-down: a specific controller id, or null for the type's stock identity.</summary>
+public sealed record ModelOption(PadModel? Model, string Name, string VidPid)
+{
+    public override string ToString() => Name;
 }
 
 public sealed partial class InputOption(DeviceDto device) : ObservableObject
@@ -141,8 +168,9 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
             Error = ex.Message;
         }
 
-        foreach (var k in new[] { VirtualPadKind.Xbox360, VirtualPadKind.DualShock4, VirtualPadKind.DualSense, VirtualPadKind.XboxSeries })
+        foreach (var k in new[] { VirtualPadKind.Xbox360, VirtualPadKind.XboxSeries, VirtualPadKind.DualShock4, VirtualPadKind.DualSense, VirtualPadKind.Switch2Pro })
             Targets.Add(new TargetCardViewModel(k, supported.Contains(k)) { IsSelected = k == _assignment.Target });
+        RebuildModels();
 
         HeroKind = _assignment.Target;
         _suppress = true;
@@ -220,6 +248,77 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     [ObservableProperty] private string _testStats = "";
     [ObservableProperty] private int _selectedTab;
 
+    // ---------- profile picker on the Mapping tab ----------
+    private bool _syncingProfile;
+
+    /// <summary>The profile picked in the Mapping tab's drop-down; choosing another one assigns it.</summary>
+    [ObservableProperty] private ProfileRow? _selectedProfileRow;
+
+    /// <summary>Text of the rename box (pre-filled with the current name).</summary>
+    [ObservableProperty] private string _renameText = "";
+
+    public bool CanRename => SelectedProfileRow is { IsDefault: false };
+
+    partial void OnSelectedProfileRowChanged(ProfileRow? value)
+    {
+        OnPropertyChanged(nameof(CanRename));
+        RenameText = value?.Name ?? "";
+        if (_syncingProfile || value is null || value.IsAssigned) return;
+        // Let the drop-down finish its selection before the list is rebuilt.
+        var file = value.FileName;
+        Dispatcher.UIThread.Post(() => Assign(file));
+    }
+
+    private void SyncSelectedProfile()
+    {
+        _syncingProfile = true;
+        SelectedProfileRow = Profiles.FirstOrDefault(p => p.IsAssigned) ?? Profiles.FirstOrDefault();
+        _syncingProfile = false;
+    }
+
+    [RelayCommand]
+    private void RenameProfile()
+    {
+        if (SelectedProfileRow is not { IsDefault: false, FileName: { } file } row) return;
+        var name = RenameText.Trim();
+        if (name.Length == 0 || name == row.Name) return;
+        if (Profiles.Any(p => p != row && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            Error = L.F("Профіль «{0}» уже існує.", name);
+            return;
+        }
+        try
+        {
+            if (IsKeyboardMouse)
+            {
+                var path = Path.Combine(KeyboardProfilesDirectory, file);
+                var layout = KeyboardMouseLayout.Load(path);
+                layout.Name = name;
+                layout.Save(path);
+            }
+            else
+            {
+                var loaded = ProfileStore.Load(Path.Combine(_services.Profiles.Directory, file));
+                if (loaded.Profile is not { } profile)
+                {
+                    Error = loaded.Error;
+                    return;
+                }
+                profile.Name = name;
+                _services.Profiles.Save(profile, file); // same file: assignments keep pointing at it
+                _services.Host.OnProfileSaved(file);
+                if (Editor is not null) Editor.Name = name; // keep unsaved edits in the open editor
+            }
+            Toasts.Success(L.F("Перейменовано: «{0}».", name));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
+                                       or ProfileValidationException)
+        {
+            Error = ex.Message;
+        }
+        ReloadProfiles();
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasEditor))]
     private ProfileEditorViewModel? _editor;
@@ -235,7 +334,6 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     [ObservableProperty] private double _feedbackLow;
     [ObservableProperty] private double _feedbackHigh;
     [ObservableProperty] private string? _lightbar;
-    public string TargetName => HeroKind.ToDisplayName();
     partial void OnHeroKindChanged(VirtualPadKind value) => OnPropertyChanged(nameof(TargetName));
 
     [RelayCommand]
@@ -303,15 +401,58 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     {
         if (!card.IsAvailable)
         {
-            Error = card.Kind == VirtualPadKind.DualSense
-                ? L.T("Для віртуального DualSense потрібен VIIPER — див. «Драйвери».")
+            Error = card.Kind is VirtualPadKind.DualSense or VirtualPadKind.Switch2Pro
+                ? L.F("Для віртуального {0} потрібен VIIPER — див. «Драйвери».", card.Name)
                 : L.T("Цей тип ще в розробці — див. «Довідка».");
             return;
         }
         foreach (var t in Targets) t.IsSelected = t == card;
         HeroKind = card.Kind;
-        Push(_assignment with { Target = card.Kind });
+        // A model belongs to one protocol: switching the type drops a model the new type cannot pose as.
+        var model = _assignment.Model is { } m && m.Kind == card.Kind ? m : null;
+        Push(_assignment with { Target = card.Kind, Model = model });
+        RebuildModels();
         RebuildEditor();
+    }
+
+    // ---------- experimental: pose as a specific model ----------
+
+    private bool _syncingModel;
+
+    public System.Collections.ObjectModel.ObservableCollection<ModelOption> ModelOptions { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasModelChoice))]
+    private ModelOption? _selectedModel;
+
+    /// <summary>The model picker is shown for types whose protocol other controllers share (Xbox 360, DualShock 4).</summary>
+    public bool HasModelChoice => ModelOptions.Count > 1;
+
+    /// <summary>"Xbox 360" or "Xbox 360 · Logitech F310", for headers.</summary>
+    public string TargetName => _assignment.Model is { } m && m.Kind == HeroKind ? $"{HeroKind.ToDisplayName()} · {m.Name}" : HeroKind.ToDisplayName();
+
+    private void RebuildModels()
+    {
+        _syncingModel = true;
+        ModelOptions.Clear();
+        var kind = _assignment.Target;
+        var stock = ControllerModels.DefaultId(kind);
+        ModelOptions.Add(new ModelOption(null, L.F("Стандартний {0}", kind.ToDisplayName()),
+            stock is { } id ? $"{id.Vid:X4}:{id.Pid:X4}" : ""));
+        foreach (var m in ControllerModels.For(kind)) ModelOptions.Add(new ModelOption(m, m.Name, m.VidPid));
+        SelectedModel = ModelOptions.FirstOrDefault(o => o.Model == _assignment.Model) ?? ModelOptions[0];
+        _syncingModel = false;
+        OnPropertyChanged(nameof(HasModelChoice));
+        OnPropertyChanged(nameof(TargetName));
+    }
+
+    partial void OnSelectedModelChanged(ModelOption? value)
+    {
+        if (_syncingModel || value is null || value.Model == _assignment.Model) return;
+        Push(_assignment with { Model = value.Model });
+        OnPropertyChanged(nameof(TargetName));
+        if (_assignment.Enabled)
+            Toasts.Info(L.F("Віртуальний пад перепідключено як «{0}».", value.Name));
     }
 
     /// <summary>Saves the assignment; the host starts, restarts or stops emulation to match.</summary>
@@ -470,6 +611,7 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
             }
         }
         if (!_services.Host.GetSessions(false).Any(s => s.DeviceId == Device.Id)) ActiveProfile = AssignedProfileName();
+        SyncSelectedProfile();
     }
 
     private void Assign(string? file)

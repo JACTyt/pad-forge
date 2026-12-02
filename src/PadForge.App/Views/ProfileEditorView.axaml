@@ -64,7 +64,8 @@
         </StackPanel>
       </Grid>
       <WrapPanel>
-        <StackPanel Margin="0,0,16,8" Spacing="4">
+        <!-- Embedded in a device page, the profile is picked and renamed in the bar above the editor. -->
+        <StackPanel Margin="0,0,16,8" Spacing="4" IsVisible="{Binding !IsEmbedded}">
           <TextBlock Text="{l:T 'Назва'}" FontSize="12" />
           <TextBox Text="{Binding Name}" MinWidth="280" />
         </StackPanel>
@@ -74,7 +75,7 @@
         </StackPanel>
         <CheckBox Margin="0,20,16,8" Content="{l:T 'Приховувати оригінал'}" IsChecked="{Binding HideSource}" IsVisible="{Binding !IsEmbedded}" />
       </WrapPanel>
-      <TextBlock Classes="muted" FontSize="12" Text="{Binding FileLabel}" />
+      <TextBlock Classes="muted" FontSize="12" Text="{Binding FileLabel}" IsVisible="{Binding !IsEmbedded}" />
       <TextBlock Classes="error" Text="{Binding Error}"
                  IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     </StackPanel>

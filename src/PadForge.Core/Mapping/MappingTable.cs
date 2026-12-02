@@ -35,8 +35,11 @@ public static class MappingTable
                 buttons.Add(PadButton.Touchpad);
                 buttons.Add(PadButton.Misc);
                 break;
-            case VirtualPadKind.XboxSeries:
-                buttons.Add(PadButton.Misc);
+            // Xbox Series X|S is emulated over the Xbox 360 protocol, which has no Share button.
+            case VirtualPadKind.Switch2Pro:
+                buttons.Add(PadButton.Misc);    // Capture
+                buttons.Add(PadButton.Paddle1); // GL
+                buttons.Add(PadButton.Paddle2); // GR
                 break;
         }
 

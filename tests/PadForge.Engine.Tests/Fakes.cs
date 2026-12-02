@@ -25,12 +25,13 @@ internal sealed class FakeInput(FeedbackCapabilities caps) : IInputDevice
     public void Dispose() => Disposed = true;
 }
 
-internal sealed class FakeVirtualPad(VirtualPadKind kind = VirtualPadKind.Xbox360) : IVirtualPad
+internal sealed class FakeVirtualPad(VirtualPadKind kind = VirtualPadKind.Xbox360, PadModel? model = null) : IVirtualPad
 {
     public readonly List<PadState> Submitted = [];
     public bool Disposed;
 
     public VirtualPadKind Kind { get; } = kind;
+    public PadModel? Model { get; } = model;
     public int? XInputSlot => 1;
     public event Action<FeedbackCommand>? Feedback;
 

@@ -128,27 +128,51 @@
                       <TextBlock Classes="rowHint" Text="{l:T 'Яким пристроєм гра бачитиме цей контролер.'}" />
                     </StackPanel>
                   </Grid>
-                  <ItemsControl ItemsSource="{Binding Targets}" Margin="50,0,0,0">
+                  <ItemsControl ItemsSource="{Binding Targets}" Margin="50,0,0,0" HorizontalAlignment="Left">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:TargetCardViewModel">
-                        <Button Classes="option" Classes.selected="{Binding IsSelected}" Width="150"
+                        <Button Classes="option" Classes.selected="{Binding IsSelected}" Width="126" Padding="6,8"
                                 Opacity="{Binding IsAvailable, Converter={x:Static l:Conv.AvailableOpacity}}"
-                                ToolTip.Tip="{Binding Note}"
+                                ToolTip.Tip="{Binding Tip}"
                                 Command="{Binding #Root.((vm:DeviceDetailViewModel)DataContext).SelectTargetCommand}"
                                 CommandParameter="{Binding}">
                           <StackPanel Spacing="4">
-                            <c:GamepadDiagram Kind="{Binding Kind}" Width="108" Height="60" HorizontalAlignment="Center" />
+                            <c:GamepadDiagram Kind="{Binding Kind}" Width="92" Height="51" HorizontalAlignment="Center" />
                             <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" />
                             <TextBlock Classes="muted small" Text="{Binding Note}" HorizontalAlignment="Center"
-                                       IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                       IsVisible="{Binding !IsExperimental}" />
+                            <Border Classes="pill" Background="{DynamicResource Pf.WarnSoft}" HorizontalAlignment="Center" Padding="4,0"
+                                    IsVisible="{Binding IsExperimental}">
+                              <TextBlock FontSize="10" Foreground="{DynamicResource Pf.Warn}" Text="{Binding Note}" />
+                            </Border>
                           </StackPanel>
                         </Button>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
+                  <!-- Model inside the same section: which concrete controller (VID:PID) this type poses as. Experimental. -->
+                  <Grid Margin="50,2,0,0" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="10" IsVisible="{Binding HasModelChoice}"
+                        HorizontalAlignment="Left"
+                        ToolTip.Tip="{l:T 'Під яким пристроєм (VID:PID) пад бачать Steam та ігри. Лише моделі з тим самим протоколом; деякі ігри чи Windows можуть поводитися інакше. Пад перепідключиться.'}">
+                    <TextBlock Classes="muted" Text="{l:T 'Модель'}" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding ModelOptions}" SelectedItem="{Binding SelectedModel}"
+                              Width="320" VerticalAlignment="Center" MaxDropDownHeight="360" IsTextSearchEnabled="True">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ModelOption">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1" Classes="muted small" FontFeatures="+tnum" Text="{Binding VidPid}" VerticalAlignment="Center" />
+                          </Grid>
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Border Grid.Column="2" Classes="pill" Background="{DynamicResource Pf.WarnSoft}" Padding="6,1" VerticalAlignment="Center">
+                      <TextBlock Classes="small" Foreground="{DynamicResource Pf.Warn}" Text="{l:T 'експериментально'}" />
+                    </Border>
+                  </Grid>
                 </StackPanel>
 
                 <!-- Input (when Windows exposes the pad twice) -->
@@ -219,13 +243,60 @@
             <TextBlock Text="{l:T 'Маппінг'}" />
           </StackPanel>
         </TabItem.Header>
-        <Panel>
+        <DockPanel>
+          <!-- Which profile this controller uses: pick, create, rename -->
+          <Border DockPanel.Dock="Top" Classes="group" Margin="0,12,0,0">
+            <Grid Classes="row" ColumnDefinitions="Auto,*,Auto" Margin="14,10">
+              <Border Classes="rowIcon"><PathIcon Data="{StaticResource Icon.FileDocumentMultipleOutline}" /></Border>
+              <ComboBox Grid.Column="1" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfileRow}"
+                        MinWidth="300" MaxWidth="460" HorizontalAlignment="Left" VerticalAlignment="Center"
+                        ToolTip.Tip="{l:T 'Профіль цього контролера'}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ProfileRow">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                      <PathIcon Width="12" Height="12" Data="{StaticResource Icon.Earth}" Classes="muted" IsVisible="{Binding IsGlobal}"
+                                VerticalAlignment="Center" ToolTip.Tip="{l:T 'Глобальний'}" />
+                      <PathIcon Width="12" Height="12" Data="{StaticResource Icon.Pin}" Foreground="{DynamicResource Pf.Signal}"
+                                IsVisible="{Binding IsLocal}" VerticalAlignment="Center" ToolTip.Tip="{l:T 'Лише ця модель'}" />
+                      <TextBlock Classes="muted small" Text="{Binding Target}" VerticalAlignment="Center" />
+                      <TextBlock Classes="small" Foreground="{DynamicResource Pf.Live}" VerticalAlignment="Center"
+                                 Text="{Binding SharedWith, StringFormat='+ {0}'}" IsVisible="{Binding IsShared}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button Classes="icon" IsVisible="{Binding CanRename}" ToolTip.Tip="{l:T 'Перейменувати'}">
+                  <PathIcon Data="{StaticResource Icon.PencilOutline}" />
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight">
+                      <StackPanel Spacing="8" Width="280">
+                        <TextBlock Classes="h2" Text="{l:T 'Назва профілю'}" />
+                        <TextBox Text="{Binding RenameText}" />
+                        <Button Classes="accent" HorizontalAlignment="Right" Content="{l:T 'Перейменувати'}"
+                                Command="{Binding RenameProfileCommand}" IsDefault="True" />
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+                <Button Command="{Binding NewProfileCommand}" ToolTip.Tip="{l:T 'Створити порожній профіль і застосувати його'}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Classes="small" Data="{StaticResource Icon.Plus}" />
+                    <TextBlock Text="{l:T 'Новий'}" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <Panel>
           <ContentControl Content="{Binding Editor}" IsVisible="{Binding HasEditor}" />
           <StackPanel Classes="enter" IsVisible="{Binding !HasEditor}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Margin="0,48">
             <PathIcon Classes="huge" Data="{StaticResource Icon.GamepadSquareOutline}" Opacity="0.5" HorizontalAlignment="Center" />
             <TextBlock Classes="h2" HorizontalAlignment="Center" Text="{l:T 'Кнопки зараз ідуть як є.'}" />
             <TextBlock Classes="muted" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="360"
-                       Text="{l:T 'Створіть профіль, щоб перепризначити кнопки, налаштувати мертві зони й криві стіків.'}" />
+                       Text="{l:T 'Оберіть профіль у списку вгорі або створіть новий, щоб перепризначити кнопки, налаштувати мертві зони й криві стіків.'}" />
             <Button Classes="accent" HorizontalAlignment="Center" Margin="0,4,0,0" Command="{Binding CreateProfileForDeviceCommand}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{StaticResource Icon.PencilOutline}" />
@@ -233,7 +304,8 @@
               </StackPanel>
             </Button>
           </StackPanel>
-        </Panel>
+          </Panel>
+        </DockPanel>
       </TabItem>
 
       <!-- Profiles -->

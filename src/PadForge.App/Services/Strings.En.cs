@@ -87,6 +87,40 @@ public static partial class Strings
         ["профіль клавіатури"] = "keyboard profile",
         ["клавіш: {0}"] = "{0} keys",
 
+        // Switch 2 Pro, Xbox Series, models
+        ["Nintendo Switch 2 Pro Controller через VIIPER. Розкладка Nintendo: A праворуч, B знизу; ZL/ZR цифрові."] =
+            "Nintendo Switch 2 Pro Controller via VIIPER. Nintendo layout: A on the right, B at the bottom; ZL/ZR are digital.",
+        ["Віртуальний пад перепідключено як «{0}»."] = "Virtual pad re-plugged as “{0}”.",
+        ["Віртуальні DualSense (PS5) і Switch 2 Pro. Потрібні сервер VIIPER і драйвер usbip-win2 (встановлюється разом із VIIPER)."] =
+            "Virtual DualSense (PS5) and Switch 2 Pro. Needs the VIIPER server and the usbip-win2 driver (installed with VIIPER).",
+        ["Віртуальні Xbox 360, DualShock 4 і Xbox Series X|S (експериментально, як Xbox 360 з ID Series)"] =
+            "Virtual Xbox 360, DualShock 4 and Xbox Series X|S (experimental: an Xbox 360 pad with the Series ID)",
+        ["Для віртуального {0} потрібен VIIPER — див. «Драйвери»."] = "A virtual {0} needs VIIPER — see “Drivers”.",
+        ["Експериментально: Xbox 360 з ідентифікатором Xbox Series (045E:0B12). Ігри бачать XInput, Steam — «Xbox Series X Controller». Без кнопки Share та імпульсних тригерів."] =
+            "Experimental: an Xbox 360 pad with the Xbox Series ID (045E:0B12). Games get XInput, Steam shows “Xbox Series X Controller”. No Share button or impulse triggers.",
+        ["Xbox 360 через ViGEmBus. Найсумісніший варіант: XInput, вібрація; працює майже в усіх іграх для ПК."] =
+            "Xbox 360 via ViGEmBus. The most compatible choice: XInput and rumble; works in almost every PC game.",
+        ["DualShock 4 через ViGEmBus. Значки PlayStation у грах, тачпад, світлова панель і вібрація; для ігор з підтримкою DS4 та PS Remote Play."] =
+            "DualShock 4 via ViGEmBus. PlayStation button prompts, touchpad, lightbar and rumble; for games with DS4 support and PS Remote Play.",
+        ["DualSense (PS5) через VIIPER. Значки PlayStation, тачпад, гіроскоп, світлова панель і вібрація."] =
+            "DualSense (PS5) via VIIPER. PlayStation button prompts, touchpad, gyro, lightbar and rumble.",
+        ["Модель"] = "Model",
+        ["Під яким пристроєм (VID:PID) пад бачать Steam та ігри."] = "Which device (VID:PID) Steam and games see.",
+        ["Під яким пристроєм (VID:PID) пад бачать Steam та ігри. Лише моделі з тим самим протоколом; деякі ігри чи Windows можуть поводитися інакше. Пад перепідключиться."] =
+            "Which device (VID:PID) Steam and games see. Only models with the same protocol; some games or Windows may still behave differently. The pad re-plugs.",
+        ["Стандартний {0}"] = "Stock {0}",
+        ["експериментально"] = "experimental",
+
+        // Mapping tab profile picker
+        ["Профіль цього контролера"] = "This controller’s profile",
+        ["Перейменувати"] = "Rename",
+        ["Назва профілю"] = "Profile name",
+        ["Перейменовано: «{0}»."] = "Renamed to “{0}”.",
+        ["Профіль «{0}» уже існує."] = "A profile named “{0}” already exists.",
+        ["Створити порожній профіль і застосувати його"] = "Create an empty profile and use it",
+        ["Оберіть профіль у списку вгорі або створіть новий, щоб перепризначити кнопки, налаштувати мертві зони й криві стіків."] =
+            "Pick a profile in the list above or create a new one to remap buttons and tune dead zones and stick curves.",
+
         // Pads & layout
         ["DirectInput-геймпад"] = "DirectInput gamepad",
         ["Лівий стік X"] = "Left stick X",

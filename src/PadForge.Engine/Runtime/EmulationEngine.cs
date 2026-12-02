@@ -93,7 +93,7 @@ public sealed class EmulationEngine : IDisposable
         {
             var d = Interlocked.Exchange(ref first, null);
             return d ?? _inputs.Open(sourceId);
-        }, backend.Create(target), profile);
+        }, backend.Create(target, profile.Profile.Model), profile);
 
         if (profile.Profile.HideSource) Hide(session, probe.Info);
 
