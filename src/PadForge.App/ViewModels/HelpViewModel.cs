@@ -19,25 +19,25 @@ public sealed class HelpViewModel : PageViewModel
     private static readonly HelpSection[] Uk =
     [
         new("SwapHorizontal", "Як це працює",
-            "Гра бачить не ваш контролер, а віртуальний від PadForge: фізичний пристрій → PadForge (маппінг, криві) → віртуальний Xbox 360 / DualShock 4 / DualSense → гра. Вібрація йде назад."),
+            "Гра бачить не ваш контролер, а віртуальний від PadForge: фізичний пристрій (або клавіатура й миша) → PadForge (маппінг, криві) → віртуальний Xbox 360 / Xbox Series X|S / DualShock 4 / DualSense / Switch 2 Pro → гра. Вібрація йде назад."),
         new("Play", "Швидкий старт",
             "1. «Драйвери»: ViGEmBus має бути встановлений.\n" +
-            "2. «Пристрої»: увімкніть перемикач на плитці контролера.\n" +
-            "3. Грайте. Вибір запам’ятовується."),
-        new("GamepadVariantOutline", "Сторінка пристрою",
-            "Клік по плитці відкриває пристрій:\n" +
-            "⇄ Емуляція — яким контролером бачить гра;\n" +
-            "🎮 Маппінг — що яка кнопка робить;\n" +
-            "📄 Профілі — набори маппінгу, автоперемикання за грою;\n" +
-            "〰 Тест — живий стан."),
+            "2. «Пристрої»: увімкніть перемикач навпроти контролера.\n" +
+            "3. Грайте. Вибір запам’ятовується — наступного разу емуляція стартує сама."),
+        new("GamepadVariantOutline", "Сторінка контролера",
+            "Оберіть контролер у списку ліворуч:\n" +
+            "⇄ Емуляція — яким контролером бачить гра, модель, вхід, приховування;\n" +
+            "🎮 Маппінг — вибір профілю й що яка кнопка робить;\n" +
+            "📄 Профілі — глобальні й для цієї моделі, спільні для кількох геймпадів;\n" +
+            "〰 Тест — фізичний стан поруч із тим, що бачить гра, і тест вібрації."),
         new("AutoFix", "Автоперемикання",
             "У маппінгу профілю, вкладка «Автоперемикання», додайте .exe гри — профіль вмикатиметься сам, коли гра активна."),
         new("AlertCircleOutline", "Контролер видно двічі?",
-            "Це нормально: той самий пристрій через XInput і DirectInput. Емулюйте один. XInput — простіше; DirectInput — якщо треба ховати оригінал."),
+            "Windows показує деякі пади і через XInput, і через DirectInput — PadForge об’єднує їх в один рядок. На вкладці «Емуляція» → «Вхід»: XInput — простіше й з вібрацією; DirectInput — якщо треба ховати оригінал."),
         new("KeyboardOutline", "Клавіатура й миша",
-            "Плитка «Клавіатура й миша» → вкладка «Клавіші». WASD — стік, миша — правий стік. F8 — пауза, Ctrl+Alt+Shift+Backspace — аварійне вимкнення."),
-        new("GamepadSquareOutline", "PS5 і Xbox Series",
-            "DualSense — через VIIPER (winget install Alia5.VIIPER). Xbox One/Series віртуально поки неможливий (закритий протокол GIP) — використовуйте Xbox 360. Як фізичні контролери обидва вже працюють."),
+            "Рядок «Клавіатура й миша» → вкладка «Клавіші». WASD — стік, миша — правий стік. Свої профілі, окремі від геймпадних. F8 — пауза, Ctrl+Alt+Shift+Backspace — аварійне вимкнення."),
+        new("GamepadSquareOutline", "PS5, Switch 2 і Xbox Series",
+            "DualSense і Switch 2 Pro — через VIIPER (winget install Alia5.VIIPER). Xbox Series X|S — експериментально: Xbox 360 з ідентифікатором Series (справжньої емуляції Xbox One/Series для Windows немає)."),
         new("Power", "Фон і трей",
             "Закриття вікна згортає в трей — емуляція працює далі. «Вихід» у треї зупиняє все."),
     ];
@@ -45,25 +45,25 @@ public sealed class HelpViewModel : PageViewModel
     private static readonly HelpSection[] En =
     [
         new("SwapHorizontal", "How it works",
-            "The game sees a virtual controller from PadForge, not yours: physical device → PadForge (mapping, curves) → virtual Xbox 360 / DualShock 4 / DualSense → game. Rumble travels back."),
+            "The game sees a virtual controller from PadForge, not yours: physical device (or keyboard & mouse) → PadForge (mapping, curves) → virtual Xbox 360 / Xbox Series X|S / DualShock 4 / DualSense / Switch 2 Pro → game. Rumble travels back."),
         new("Play", "Quick start",
             "1. \"Drivers\": ViGEmBus must be installed.\n" +
-            "2. \"Devices\": turn on the switch on your controller's tile.\n" +
-            "3. Play. Your choice is remembered."),
-        new("GamepadVariantOutline", "Device page",
-            "Click a tile to open the device:\n" +
-            "⇄ Emulation — which controller the game sees;\n" +
-            "🎮 Mapping — what each button does;\n" +
-            "📄 Profiles — mapping sets, auto-switch per game;\n" +
-            "〰 Test — live state."),
+            "2. \"Devices\": turn on the switch next to your controller.\n" +
+            "3. Play. Your choice is remembered — next time emulation starts by itself."),
+        new("GamepadVariantOutline", "Controller page",
+            "Pick a controller in the list on the left:\n" +
+            "⇄ Emulation — which controller the game sees, model, input, hiding;\n" +
+            "🎮 Mapping — choose the profile and what each button does;\n" +
+            "📄 Profiles — global or for this model, shared by several pads;\n" +
+            "〰 Test — physical state next to what the game sees, rumble test."),
         new("AutoFix", "Auto-switch",
             "In a profile's mapping, \"Auto-switch\" tab, add the game's .exe — the profile turns on by itself while the game is active."),
         new("AlertCircleOutline", "Controller listed twice?",
-            "Normal: the same device via XInput and DirectInput. Emulate one. XInput is simpler; DirectInput if you need to hide the original."),
+            "Windows exposes some pads via both XInput and DirectInput — PadForge merges them into one row. On \"Emulation\" → \"Input\": XInput is simpler and has rumble; DirectInput if you need to hide the original."),
         new("KeyboardOutline", "Keyboard and mouse",
-            "\"Keyboard + mouse\" tile → \"Keys\" tab. WASD — stick, mouse — right stick. F8 — pause, Ctrl+Alt+Shift+Backspace — emergency off."),
-        new("GamepadSquareOutline", "PS5 and Xbox Series",
-            "DualSense — via VIIPER (winget install Alia5.VIIPER). A virtual Xbox One/Series isn't possible yet (closed GIP protocol) — use Xbox 360. Both already work as physical controllers."),
+            "\"Keyboard + mouse\" row → \"Keys\" tab. WASD — stick, mouse — right stick. Its own profiles, separate from gamepad ones. F8 — pause, Ctrl+Alt+Shift+Backspace — emergency off."),
+        new("GamepadSquareOutline", "PS5, Switch 2 and Xbox Series",
+            "DualSense and Switch 2 Pro — via VIIPER (winget install Alia5.VIIPER). Xbox Series X|S — experimental: an Xbox 360 pad with the Series ID (no true Xbox One/Series emulation exists for Windows)."),
         new("Power", "Background and tray",
             "Closing the window minimizes to tray — emulation keeps running. \"Exit\" in the tray stops everything."),
     ];

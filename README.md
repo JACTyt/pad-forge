@@ -1,97 +1,119 @@
 # PadForge
 
-Безкоштовний open-source (MIT) емулятор геймпадів для Windows 10/11. Будь-який фізичний контролер
-(XInput, DirectInput, згодом HID/Sony) → віртуальний Xbox 360 / DualShock 4 (далі — DualSense, Xbox One/Series),
-з візуальним маппінгом, профілями з автоперемиканням за грою та зворотним каналом (rumble, lightbar).
+Free, open-source (MIT) gamepad emulator for Windows 10/11. Any physical controller — or the keyboard & mouse — becomes a
+virtual **Xbox 360, Xbox Series X|S, DualShock 4, DualSense or Switch 2 Pro** controller, with visual mapping, profiles
+that switch automatically per game, and feedback back to your hands (rumble, lightbar).
 
-Дизайн: [`PadForge — дизайн-документ емулятора геймпадів.md`](PadForge%20—%20дизайн-документ%20емулятора%20геймпадів.md).
+> 🇺🇦 **Українською.** PadForge — безкоштовний емулятор геймпадів для Windows: будь-який контролер або клавіатура з
+> мишею стає віртуальним Xbox 360, Xbox Series X|S, DualShock 4, DualSense чи Switch 2 Pro. Перепризначення кнопок,
+> профілі з автоперемиканням за грою, вібрація. Інтерфейс — українською та англійською.
+> Посібник користувача: [docs/user-guide.md](docs/user-guide.md).
 
-## Завантаження
+**📖 [User guide](docs/user-guide.md)** — installation, every screen, profiles, keyboard & mouse, troubleshooting.
+
+## Download
 
 [Releases](https://github.com/JACTyt/pad-forge/releases):
 
-- `PadForge-<версія>-setup-win-x64.exe` — інсталятор: програма + фоновий агент, автозапуск, за згодою — драйвери
-  ViGEmBus і HidHide (завантажуються з GitHub автора, перевіряються SHA-256).
-- `PadForge-<версія>-portable-win-x64.zip` — один `PadForge.exe` без встановлення; дані поруч у `data\`.
+- `PadForge-<version>-setup-win-x64.exe` — installer: the app + background agent, optional autostart, and — with your
+  consent — the ViGEmBus and HidHide drivers (downloaded from their authors' GitHub, verified by SHA-256).
+- `PadForge-<version>-portable-win-x64.zip` — a single `PadForge.exe`, no installation; data kept next to it in `data\`.
+- `SHA256SUMS.txt` — checksums of both.
 
-## Стан
+Drivers: **ViGEmBus** (Xbox 360 / Series / DS4), **VIIPER** for DualSense and Switch 2 Pro
+(`winget install Alia5.VIIPER`), **HidHide** to hide the original controller. The app's **Drivers** page links to all of
+them.
 
-| Частина | Стан |
+## Features
+
+| Area | Status |
 | --- | --- |
-| Ядро: `PadState`, Mapping Engine (deadzone, криві, ремап, half-axis, шари), профілі JSON + схема, FFB-переклад, watchdog | ✅ |
-| Рушій: XInput/DirectInput, ViGEmBus (Xbox 360, DS4), цикл до 1000 Гц, перепідключення, HidHide | ✅ |
-| Десктоп (Avalonia): плитки пристроїв → сторінка пристрою (емуляція, маппінг з learn mode, профілі, тест, клавіші), теми світла/темна, UA/EN, трей | ✅ |
-| Віртуальний DualSense через VIIPER; клавіатура й миша як геймпад | ✅ |
-| Автоперемикання профілю за активним `.exe` | ✅ |
-| Фоновий агент + named pipe IPC (емуляція переживає закриття/падіння UI) | ✅ |
-| Інсталятор (Inno Setup), portable, GitHub Actions CI + релізи за тегом | ✅ |
-| Клавіатура/миша як джерело, DInput FFB, приховування XInput, HID/Sony, VIIPER (DualSense), EN | ⏳ далі |
+| Inputs: XInput, DirectInput (auto-detected axis layout), keyboard & mouse | ✅ |
+| Outputs: Xbox 360 and DualShock 4 (ViGEmBus), DualSense and Switch 2 Pro (VIIPER) | ✅ |
+| Xbox Series X\|S — Xbox 360 protocol with the Series ID | 🧪 experimental |
+| Pose as a specific controller model (VID:PID from SDL's list, same protocol only) | 🧪 experimental |
+| Mapping engine: remap, dead zones (radial/axial, inner/outer), curves, half axes, layers; up to 1000 Hz | ✅ |
+| Profiles: global or per controller model, shared by several pads, separate keyboard profiles, auto-switch by game `.exe` | ✅ |
+| Several controllers and the keyboard emulated in parallel | ✅ |
+| Rumble and lightbar back to the physical controller; motor test | ✅ |
+| Hide the original controller from games (HidHide), emergency restore | ✅ |
+| Desktop app (Avalonia): master-detail controller pages, live test view, toasts, light/dark theme, UA/EN | ✅ |
+| Background agent (emulation survives closing/crashing the UI), tray, single instance, clean `--exit` | ✅ |
+| Installer, portable build, CI and automatic releases | ✅ |
+| DirectInput force feedback, HID/Sony readers, macros, true Xbox One/Series (GIP) output | ⏳ planned |
 
-## Архітектура процесів
-
-```
-PadForge.exe (UI, Avalonia, трей) ──named pipe (лише поточний користувач)──▶ PadForge.Agent.exe
-                                                                             рушій 1000 Гц, профілі,
-                                                                             автоперемикання, HidHide
-```
-
-- **Встановлена версія:** UI запускає агента (або підключається до запущеного). Агент — фоновий процес у сесії
-  користувача, а не служба в session 0: там недоступні активне вікно (автоперемикання) і XInput/DirectInput.
-  Закриття або падіння UI не зупиняє емуляцію; «Вихід» у треї зупиняє і агента.
-- **Portable:** рушій працює всередині `PadForge.exe`.
-
-## Структура
+## Process architecture
 
 ```
-src/PadForge.Core       чисте ядро: стан, маппінг, профілі, контракти хоста (net10.0)
-src/PadForge.Engine     рідери, бекенди, real-time цикл, HidHide, EmulationService (net10.0-windows)
-src/PadForge.Ipc        named pipe сервер/клієнт (JSON lines)
-src/PadForge.Agent      фоновий агент
-src/PadForge.App        десктоп-застосунок (Avalonia)
-src/PadForge.Cli        консольний прототип
-tests/                  xUnit (ядро, рушій, IPC)
-installer/              Inno Setup
-build/                  скрипти збірки
-schemas/                JSON Schema профілю
-profiles/examples/      приклади профілів
+PadForge.exe (UI, Avalonia, tray) ──named pipe (current user only)──▶ PadForge.Agent.exe
+                                                                      1000 Hz engine, profiles,
+                                                                      auto-switch, HidHide
 ```
 
-## Збірка
+- **Installed:** the UI starts the agent (or connects to the running one). The agent is a background process in the
+  user's session — not a session-0 service, which could see neither the foreground window (auto-switch) nor
+  XInput/DirectInput. Closing or crashing the UI keeps emulation running; **Exit** in the tray stops the agent too.
+- **Portable:** the engine runs inside `PadForge.exe`.
 
-Потрібен .NET SDK 10. Для емуляції — [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases),
-для приховування оригіналу — [HidHide](https://github.com/nefarius/HidHide/releases).
+## Repository layout
+
+```
+src/PadForge.Core       pure core: pad state, mapping, profiles, controller models, host contracts (net10.0)
+src/PadForge.Engine     readers, output backends (ViGEm, VIIPER), real-time loop, HidHide, EmulationService
+src/PadForge.Ipc        named-pipe server/client (JSON lines)
+src/PadForge.Agent      background agent
+src/PadForge.App        desktop app (Avalonia)
+src/PadForge.Cli        console prototype
+tests/                  xUnit (core, engine, IPC)
+installer/              Inno Setup script
+build/                  build, release and code-generation scripts
+schemas/                profile JSON Schema
+profiles/examples/      example profiles
+docs/                   user guide
+```
+
+## Build
+
+Requires the .NET 10 SDK. For emulation: [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases); to hide the
+original: [HidHide](https://github.com/nefarius/HidHide/releases); for DualSense / Switch 2 Pro:
+[VIIPER](https://github.com/Alia5/VIIPER/releases).
 
 ```powershell
 dotnet test PadForge.slnx
-dotnet run --project src/PadForge.App                  # UI (з bin\ — рушій у процесі)
+dotnet run --project src/PadForge.App                  # UI (from bin\ the engine runs in-process)
 ./build/publish-portable.ps1 -Zip                      # artifacts/PadForge-<v>-portable-win-x64.zip
 ./build/build-installer.ps1 -Version 0.2.0             # artifacts/PadForge-0.2.0-setup-win-x64.exe
+./build/gen-controller-models.ps1                      # refresh the model list from SDL's controller_list.h
 ```
 
-Інсталятор збирається без встановлення Inno Setup у систему: скрипт бере компілятор з NuGet-пакета
-`Tools.InnoSetup` в `artifacts/tools`.
+The installer builds without a system-wide Inno Setup: the script takes the compiler from the `Tools.InnoSetup` NuGet
+package into `artifacts/tools`.
 
-## Релізи
+To restart a running PadForge during development use `PadForge.exe --exit` rather than killing the process — a killed
+process leaves a dead icon in the tray.
 
-CI (`.github/workflows/ci.yml`) на кожен push/PR: збірка, тести, portable-zip та інсталятор як artifacts.
-Реліз: `git tag v0.2.0 && git push origin v0.2.0` → `release.yml` збирає й публікує GitHub Release
-(`-beta.N`/`-rc.N` у тегу → pre-release).
+## Releases and versioning
 
-## Портативний режим
+Versions are automatic (`.github/workflows/release.yml`, `build/next-version.ps1`):
 
-Файл `portable.txt` поруч з `PadForge.exe` → дані (профілі, налаштування, логи) у `.\data` замість `%APPDATA%\PadForge`.
+| Trigger | Result |
+| --- | --- |
+| Push to `main` | GitHub Release with the next **patch** version: `v0.1.0` → `v0.1.1` → … |
+| Actions → Release → *Run workflow* | choose `patch` / `minor` / `major`, an explicit version (`1.0.0`, `1.0.0-rc.1`) or a pre-release (`-pre.<run>`) |
+| Push a tag `vX.Y.Z` | release exactly that version |
+| `[skip release]` in the commit message, or only `*.md` / `docs/` changed | no release |
 
-## Профілі
+`<Version>` in `Directory.Build.props` is a floor: raise it (e.g. to `0.3.0`) to start the next release from there.
+Each release runs the tests and publishes the installer, the portable zip and `SHA256SUMS.txt` (also kept as a
+workflow artifact for 30 days). Pull requests run `ci.yml`: build, tests and both packages as artifacts.
 
-Один JSON-файл = один профіль; схема — [`schemas/profile.schema.json`](schemas/profile.schema.json).
-Редагуються у візуальному редакторі (екран «Профілі» → «Редагувати») або як JSON.
-Імена контролів: `a`/`cross`, `b`/`circle`, `x`/`square`, `y`/`triangle`, `lb`/`l1`, `rb`/`r1`, `back`/`share`,
-`start`/`options`, `ls`/`l3`, `rs`/`r3`, `guide`/`ps`, `dpad_up`…, `touchpad`, `mic`, `paddle1..4`, `button0..31`;
-осі `lx ly rx ry aux0..3` (суфікс `+`/`-` — половина осі, `~` — повна вісь як 0..1 для DInput-тригерів);
-тригери `lt`/`l2`, `rt`/`r2`. Ціль `none` вимикає контрол, `macro:<name>` зарезервовано під макроси.
-`autoSwitch.processes` — список `.exe`, для яких профіль вмикається автоматично.
+## Profiles
 
-## Ліцензія
+One JSON file = one profile; schema: [`schemas/profile.schema.json`](schemas/profile.schema.json). Gamepad profiles live
+in `profiles\`, keyboard profiles in `profiles\keyboard\`. Edit them in the app (**Mapping** tab) or as JSON — control
+names and fields are listed in the [user guide](docs/user-guide.md#7-profiles).
 
-MIT — див. [LICENSE](LICENSE). Сторонні компоненти (іконки Material Design Icons — Apache 2.0, бібліотеки, драйвери) —
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+## License
+
+MIT — see [LICENSE](LICENSE). Third-party components (Material Design Icons — Apache 2.0, SDL's controller list — zlib,
+libraries, drivers): [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

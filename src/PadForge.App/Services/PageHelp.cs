@@ -21,13 +21,16 @@ public static class PageHelp
     private static readonly Dictionary<Topic, (string, string)> Uk = new()
     {
         [Topic.Devices] = ("Пристрої",
-            "Плитка = пристрій. Перемикач вмикає емуляцію одразу.\n" +
-            "⇄ — яким контролером його бачить гра; ⚙ — активний профіль; ✨ — профіль увімкнувся сам для гри.\n" +
-            "Клік по плитці — налаштування пристрою.\n\n" +
-            "⚠ поруч із назвою: цей контролер видно двічі (XInput і DirectInput) — емулюйте лише один."),
+            "Рядок ліворуч = контролер (або клавіатура й миша). Перемикач вмикає емуляцію одразу.\n" +
+            "Зелена смужка — емуляція працює, помаранчева — чекає на пристрій.\n" +
+            "⇄ — яким контролером його бачить гра; ⚙ — активний профіль; ✨ — профіль увімкнувся сам для гри.\n\n" +
+            "Контролер, який Windows бачить двічі (XInput і DirectInput), показано одним рядком; " +
+            "вхід обирається на вкладці «Емуляція». Віртуальні пади PadForge у списку не з’являються."),
         [Topic.DeviceEmulation] = ("Емуляція",
-            "Оберіть, яким контролером пристрій бачитиме гра. Xbox 360 — найсумісніший.\n" +
-            "DualSense потребує VIIPER, Xbox Series — у розробці.\n\n" +
+            "Оберіть, яким контролером пристрій бачитиме гра (наведіть на плитку — підказка):\n" +
+            "Xbox 360 — найсумісніший; Xbox Series X|S — експериментально (Xbox 360 з ID Series); " +
+            "DualShock 4 — значки PlayStation; DualSense і Switch 2 Pro — потрібен VIIPER.\n\n" +
+            "«Модель» (експериментально) — під яким конкретним контролером (VID:PID) пад бачать Steam та ігри.\n" +
             "«Приховати оригінал» — гра не бачитиме фізичний контролер (потрібен HidHide; лише DirectInput)."),
         [Topic.KeyboardEditor] = ("Клавіші",
             "«Призначити…» → натисніть клавішу, кнопку миші або прокрутіть колесо. Кілька клавіш на одну кнопку — можна.\n\n" +
@@ -51,8 +54,8 @@ public static class PageHelp
             "Вкладки: стіки (deadzone і криві з графіком), вібрація, автоперемикання (.exe ігор).\n" +
             "Не забудьте «Зберегти»."),
         [Topic.Drivers] = ("Драйвери",
-            "ViGEmBus — обов’язковий (Xbox 360, DualShock 4).\n" +
-            "VIIPER — для DualSense (winget install Alia5.VIIPER).\n" +
+            "ViGEmBus — обов’язковий (Xbox 360, DualShock 4, Xbox Series X|S).\n" +
+            "VIIPER — для DualSense і Switch 2 Pro (winget install Alia5.VIIPER).\n" +
             "HidHide — щоб ховати оригінал від ігор.\n\n" +
             "«Аварійно відновити» — якщо контролер зник для всіх програм."),
         [Topic.Settings] = ("Налаштування",
@@ -63,13 +66,16 @@ public static class PageHelp
     private static readonly Dictionary<Topic, (string, string)> En = new()
     {
         [Topic.Devices] = ("Devices",
-            "A tile = a device. The switch turns emulation on right away.\n" +
-            "⇄ — which controller the game sees; ⚙ — active profile; ✨ — a profile switched on by itself for a game.\n" +
-            "Click a tile for the device's settings.\n\n" +
-            "⚠ next to the name: this controller is listed twice (XInput and DirectInput) — emulate only one."),
+            "A row on the left = a controller (or the keyboard & mouse). The switch turns emulation on right away.\n" +
+            "Green bar — emulating, orange — waiting for the device.\n" +
+            "⇄ — which controller the game sees; ⚙ — active profile; ✨ — a profile switched on by itself for a game.\n\n" +
+            "A controller Windows exposes twice (XInput and DirectInput) is one row; pick the input on the \"Emulation\" tab. " +
+            "PadForge's own virtual pads never show up here."),
         [Topic.DeviceEmulation] = ("Emulation",
-            "Choose which controller the game will see. Xbox 360 is the most compatible.\n" +
-            "DualSense needs VIIPER, Xbox Series is in development.\n\n" +
+            "Choose which controller the game will see (hover a tile for details):\n" +
+            "Xbox 360 — most compatible; Xbox Series X|S — experimental (Xbox 360 with the Series ID); " +
+            "DualShock 4 — PlayStation prompts; DualSense and Switch 2 Pro — need VIIPER.\n\n" +
+            "\"Model\" (experimental) — which specific controller (VID:PID) Steam and games see.\n" +
             "\"Hide the original\" — the game won't see the physical controller (needs HidHide; DirectInput only)."),
         [Topic.KeyboardEditor] = ("Keys",
             "\"Assign…\" → press a key or mouse button, or scroll the wheel. Several keys per button are fine.\n\n" +
@@ -93,8 +99,8 @@ public static class PageHelp
             "Tabs: sticks (deadzones and curves with a graph), rumble, auto-switch (game .exe).\n" +
             "Don't forget to \"Save\"."),
         [Topic.Drivers] = ("Drivers",
-            "ViGEmBus — required (Xbox 360, DualShock 4).\n" +
-            "VIIPER — for DualSense (winget install Alia5.VIIPER).\n" +
+            "ViGEmBus — required (Xbox 360, DualShock 4, Xbox Series X|S).\n" +
+            "VIIPER — for DualSense and Switch 2 Pro (winget install Alia5.VIIPER).\n" +
             "HidHide — to hide the original from games.\n\n" +
             "\"Emergency restore\" — if a controller vanished for all programs."),
         [Topic.Settings] = ("Settings",
