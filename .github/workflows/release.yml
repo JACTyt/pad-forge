@@ -41,11 +41,11 @@ jobs:
     if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # tags are needed to compute the next version
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
 
@@ -98,7 +98,7 @@ jobs:
 
       # Also kept as a workflow artifact (handy when the release is deleted or for quick downloads from the run page).
       - name: Upload package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: PadForge-${{ steps.version.outputs.version }}-win-x64
           path: |
