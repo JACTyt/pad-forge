@@ -28,16 +28,17 @@ public sealed record MouseStickOption(MouseStick Value, string Name)
     public override string ToString() => Name;
 }
 
-/// <summary>Editor for keyboard-mouse.json: which keys press which pad controls, mouse → stick, pause key.</summary>
+/// <summary>Editor for one keyboard profile: which keys press which pad controls, mouse → stick, pause key.</summary>
 public sealed partial class KeyboardMouseEditorViewModel : ObservableObject
 {
     private readonly string _path;
     private readonly Action _close;
     private KeyboardMouseLayout _layout;
 
-    public KeyboardMouseEditorViewModel(AppServices services, Action close, bool embedded = false)
+    /// <param name="path">Keyboard profile file; null = the default one (keyboard-mouse.json).</param>
+    public KeyboardMouseEditorViewModel(AppServices services, Action close, bool embedded = false, string? path = null)
     {
-        _path = Path.Combine(services.Paths.DataDirectory, KeyboardMouseLayout.FileName);
+        _path = path ?? Path.Combine(services.Paths.DataDirectory, KeyboardMouseLayout.FileName);
         _close = close;
         IsEmbedded = embedded;
         _layout = KeyboardMouseLayout.Load(_path);
@@ -167,6 +168,7 @@ public sealed partial class KeyboardMouseEditorViewModel : ObservableObject
     {
         _layout = new KeyboardMouseLayout
         {
+            Name = _layout.Name,
             Bindings = Rows.SelectMany(r => r.Keys.Select(k => new KeyBinding(k, r.Target))).ToList(),
             Mouse = new MouseStickSettings
             {

@@ -1,9 +1,9 @@
 name: CI
 
+# Pull requests (and manual runs). Pushes to main are built, tested and released by release.yml.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -1,6 +1,7 @@
 using PadForge.Core;
 using PadForge.Core.Feedback;
 using PadForge.Core.Hosting;
+using PadForge.Core.KeyboardMouse;
 using PadForge.Core.Profiles;
 using PadForge.Engine.Hosting;
 using PadForge.Engine.Runtime;
@@ -158,6 +159,84 @@ public sealed class EmulationServiceTests : IDisposable
 
         Assert.Equal(["fake:0"], svc.GetSessions(false).Select(s => s.DeviceId));
         Assert.False(svc.GetAssignment(Input.KeyboardMouseProvider.DeviceId).Enabled);
+    }
+
+    private (EmulationService Service, Input.KeyboardMouseProvider Keyboard) CreateServiceWithKeyboard()
+    {
+        // The fake "kbm" provider serves the sessions; the real provider is only consulted for the active layout path.
+        var kbm = new FakeProvider("kbm");
+        kbm.Devices[Input.KeyboardMouseProvider.DeviceId] = new FakeInput(FeedbackCapabilities.None);
+        var keyboard = new Input.KeyboardMouseProvider(Path.Combine(_dir, KeyboardMouseLayout.FileName));
+        var svc = new EmulationService(new EmulationEngine(new InputRegistry([_provider, kbm, keyboard]), [_backend]),
+            new ProfileStore(Path.Combine(_dir, "profiles")), Path.Combine(_dir, "emulation.json"), "test", watchForeground: false);
+        return (svc, keyboard);
+    }
+
+    private string SaveKeyboardProfile(string name)
+    {
+        var file = ProfileStore.ToFileName(name);
+        new KeyboardMouseLayout { Name = name }.Save(Path.Combine(_dir, "profiles", KeyboardMouseLayout.ProfilesFolder, file));
+        return file;
+    }
+
+    [Fact]
+    public void GamepadsAndKeyboard_EmulateInParallel_GamepadsShareOneProfile()
+    {
+        AddDevice("fake:0");
+        AddDevice("fake:1");
+        var shared = SaveProfile(new Profile { Name = "Shared", Map = [new MapRule { From = "a", To = "b" }] });
+        var keys = SaveKeyboardProfile("Shooter");
+        var (svc, _) = CreateServiceWithKeyboard();
+        using (svc)
+        {
+            svc.Apply(new DeviceAssignment { DeviceId = "fake:0", ProfileFile = shared, Enabled = true });
+            svc.Apply(new DeviceAssignment { DeviceId = "fake:1", ProfileFile = shared, Target = VirtualPadKind.DualShock4, Enabled = true });
+            svc.Apply(new DeviceAssignment { DeviceId = Input.KeyboardMouseProvider.DeviceId, ProfileFile = keys, Enabled = true });
+
+            var sessions = svc.GetSessions(false).ToDictionary(s => s.DeviceId);
+            Assert.Equal(3, sessions.Count);
+            Assert.Equal(3, _backend.Created.Count);
+            Assert.Equal("Shared", sessions["fake:0"].ActiveProfileName);
+            Assert.Equal("Shared", sessions["fake:1"].ActiveProfileName);
+            Assert.Equal(VirtualPadKind.DualShock4, sessions["fake:1"].Kind);
+            Assert.Equal("Shooter", sessions[Input.KeyboardMouseProvider.DeviceId].ActiveProfileName);
+
+            // Stopping one pad leaves the others running.
+            svc.Apply(svc.GetAssignment("fake:0") with { Enabled = false });
+            Assert.Equal(2, svc.GetSessions(false).Count);
+        }
+    }
+
+    [Fact]
+    public void Keyboard_UsesKeyboardProfiles_NotGamepadProfiles()
+    {
+        var gamepadProfile = SaveProfile(new Profile { Name = "Pad only", Map = [new MapRule { From = "a", To = "y" }] });
+        var keys = SaveKeyboardProfile("Racing");
+        var (svc, keyboard) = CreateServiceWithKeyboard();
+        using (svc)
+        {
+            svc.Apply(new DeviceAssignment { DeviceId = Input.KeyboardMouseProvider.DeviceId, ProfileFile = keys, Enabled = true });
+            Assert.Equal(Path.Combine(_dir, "profiles", KeyboardMouseLayout.ProfilesFolder, keys), keyboard.ActiveLayoutPath);
+
+            // A gamepad profile cannot be applied to the keyboard: it falls back to the default keyboard profile.
+            var dto = svc.Apply(svc.GetAssignment(Input.KeyboardMouseProvider.DeviceId) with { ProfileFile = gamepadProfile });
+            Assert.Equal(EmulationService.DefaultProfileName, dto!.ActiveProfileName);
+            Assert.Null(dto.ActiveProfileFile);
+            Assert.Equal(keyboard.LayoutPath, keyboard.ActiveLayoutPath);
+        }
+    }
+
+    [Fact]
+    public void GamepadAutoSwitch_DoesNotTouchKeyboard()
+    {
+        SaveProfile(new Profile { Name = "Game", AutoSwitch = new AutoSwitchSettings { Processes = ["game.exe"] } });
+        var (svc, _) = CreateServiceWithKeyboard();
+        using (svc)
+        {
+            svc.Apply(new DeviceAssignment { DeviceId = Input.KeyboardMouseProvider.DeviceId, Enabled = true });
+            svc.OnForegroundChanged("game.exe");
+            Assert.Null(svc.GetSession(Input.KeyboardMouseProvider.DeviceId, false)!.AutoExe);
+        }
     }
 
     [Fact]

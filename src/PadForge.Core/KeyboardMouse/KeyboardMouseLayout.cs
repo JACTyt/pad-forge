@@ -29,12 +29,19 @@ public sealed class MouseStickSettings
 }
 
 /// <summary>
-/// How the keyboard and mouse drive the "physical" pad state of the keyboard/mouse input device.
-/// Persisted as <c>keyboard-mouse.json</c>; regular profiles then apply on top, as for any controller.
+/// A keyboard &amp; mouse profile: how keys and the mouse drive the virtual pad. Keyboard profiles are their own kind —
+/// they live in <c>profiles/keyboard/*.json</c> and never apply to gamepads (gamepad profiles never apply to the
+/// keyboard either). The default one is <c>keyboard-mouse.json</c> in the data folder.
 /// </summary>
 public sealed class KeyboardMouseLayout
 {
     public const string FileName = "keyboard-mouse.json";
+
+    /// <summary>Sub-folder of the profiles folder that holds keyboard profiles.</summary>
+    public const string ProfilesFolder = "keyboard";
+
+    /// <summary>Display name; null for the default profile.</summary>
+    public string? Name { get; set; }
 
     public List<KeyBinding> Bindings { get; set; } = [];
     public MouseStickSettings Mouse { get; set; } = new();
@@ -70,6 +77,16 @@ public sealed class KeyboardMouseLayout
             System.Diagnostics.Trace.TraceWarning($"PadForge: keyboard layout ignored: {ex.Message}");
         }
         return CreateDefault();
+    }
+
+    /// <summary>Keyboard profiles in <paramref name="directory"/>, by file name.</summary>
+    public static IReadOnlyList<(string FileName, KeyboardMouseLayout Layout)> LoadAll(string directory)
+    {
+        if (!Directory.Exists(directory)) return [];
+        return Directory.EnumerateFiles(directory, "*.json")
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .Select(f => (Path.GetFileName(f), Load(f)))
+            .ToList();
     }
 
     public void Save(string path)

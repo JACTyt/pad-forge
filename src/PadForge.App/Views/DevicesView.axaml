@@ -8,19 +8,32 @@
     <!-- Controller list -->
     <Border BorderBrush="{DynamicResource Pf.Line}" BorderThickness="0,0,1,0">
       <DockPanel Margin="12,18,12,12">
-        <TextBlock DockPanel.Dock="Top" Classes="title" Margin="6,0,0,12" Text="{l:T 'Контролери'}" />
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="6,0,4,12">
+          <TextBlock Classes="title" Text="{l:T 'Контролери'}" />
+          <Border Grid.Column="1" Classes="pill" VerticalAlignment="Center">
+            <TextBlock Classes="small" FontFeatures="+tnum" Text="{Binding Rows.Count}" />
+          </Border>
+        </Grid>
 
-        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="6,0,6,10">
-          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HostWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <PathIcon Classes="small" Data="{StaticResource Icon.AlertCircleOutline}" Foreground="{DynamicResource Pf.Warn}" />
-            <TextBlock Classes="warn small" Text="{Binding HostWarning}" MaxWidth="220" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding BackendWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <PathIcon Classes="small" Data="{StaticResource Icon.AlertCircleOutline}" Foreground="{DynamicResource Pf.Warn}" />
-            <TextBlock Classes="warn small" Text="{Binding BackendWarning}" MaxWidth="220" />
-          </StackPanel>
-          <TextBlock Classes="muted small" IsVisible="{Binding NoControllers}"
-                     Text="{l:T 'Підключіть геймпад — він з’явиться тут.'}" />
+        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
+          <Border Classes="banner enter" IsVisible="{Binding HostWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <PathIcon Data="{StaticResource Icon.AlertCircleOutline}" VerticalAlignment="Top" Margin="0,1,0,0" />
+              <TextBlock Grid.Column="1" Text="{Binding HostWarning}" />
+            </Grid>
+          </Border>
+          <Border Classes="banner enter" IsVisible="{Binding BackendWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <PathIcon Data="{StaticResource Icon.AlertCircleOutline}" VerticalAlignment="Top" Margin="0,1,0,0" />
+              <TextBlock Grid.Column="1" Text="{Binding BackendWarning}" />
+            </Grid>
+          </Border>
+          <Border Classes="banner" Background="{DynamicResource Pf.Raised}" IsVisible="{Binding NoControllers}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <PathIcon Data="{StaticResource Icon.GamepadVariantOutline}" Foreground="{DynamicResource Pf.Muted}" VerticalAlignment="Top" />
+              <TextBlock Grid.Column="1" Classes="muted" Text="{l:T 'Підключіть геймпад — він з’явиться тут.'}" />
+            </Grid>
+          </Border>
         </StackPanel>
 
         <ListBox Classes="devices" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
@@ -53,5 +66,12 @@
 
     <!-- Selected controller -->
     <ContentControl Grid.Column="1" Content="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+    <StackPanel Grid.Column="1" IsVisible="{Binding !HasDetail}" Classes="enter"
+                HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+      <PathIcon Classes="huge muted" Data="{StaticResource Icon.GamepadVariantOutline}" HorizontalAlignment="Center" Opacity="0.6" />
+      <TextBlock Classes="h2" HorizontalAlignment="Center" Text="{l:T 'Оберіть контролер ліворуч'}" />
+      <TextBlock Classes="muted" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="320"
+                 Text="{l:T 'Тут з’являться емуляція, маппінг, профілі й тест вибраного пристрою.'}" />
+    </StackPanel>
   </Grid>
 </UserControl>

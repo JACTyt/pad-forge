@@ -5,6 +5,9 @@ public sealed class InputRegistry(IEnumerable<IInputProvider> providers) : IDisp
 {
     private readonly IInputProvider[] _providers = providers.ToArray();
 
+    /// <summary>The registered provider of type <typeparamref name="T"/>, if any.</summary>
+    public T? Find<T>() where T : class, IInputProvider => _providers.OfType<T>().FirstOrDefault();
+
     public IReadOnlyList<InputDeviceInfo> Enumerate() => _providers.SelectMany(p => p.Enumerate()).ToList();
 
     public IInputDevice? Open(string id)

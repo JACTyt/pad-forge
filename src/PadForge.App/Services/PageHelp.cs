@@ -39,7 +39,11 @@ public static class PageHelp
         [Topic.Profiles] = ("Профілі",
             "Профіль — перепризначення кнопок, стіки, вібрація й автоперемикання.\n" +
             "● — застосувати до цього пристрою. ✎ — редагувати (вкладка «Маппінг»).\n" +
-            "✨ — профіль вмикається сам, коли запущена вказана гра.\n" +
+            "✨ — профіль вмикається сам, коли запущена вказана гра.\n\n" +
+            "🌐 Глобальний — доступний усім геймпадам. 📌 Лише ця модель — бачать тільки такі самі контролери. Клік по позначці перемикає.\n" +
+            "Один профіль можна застосувати до кількох геймпадів — тоді біля нього видно, хто ще його використовує.\n" +
+            "У клавіатури й миші свої профілі (які клавіші що натискають); з геймпадними вони не змішуються.\n" +
+            "Геймпади й клавіатуру можна емулювати одночасно.\n\n" +
             "Профілі — звичайні JSON-файли: ними можна ділитися (імпорт / папка)."),
         [Topic.ProfileEditor] = ("Маппінг",
             "Клікніть кнопку на малюнку → праворуч оберіть, що її натискає, або «Навчити» і натисніть на контролері.\n" +
@@ -77,7 +81,11 @@ public static class PageHelp
         [Topic.Profiles] = ("Profiles",
             "A profile = button remapping, sticks, rumble and auto-switching.\n" +
             "● — apply to this device. ✎ — edit (\"Mapping\" tab).\n" +
-            "✨ — the profile turns on by itself when the listed game runs.\n" +
+            "✨ — the profile turns on by itself when the listed game runs.\n\n" +
+            "🌐 Global — available to every gamepad. 📌 This model only — seen only by identical controllers. Click the badge to switch.\n" +
+            "One profile can be used by several gamepads — the list shows who else uses it.\n" +
+            "The keyboard & mouse have their own profiles (which keys press what); they never mix with gamepad ones.\n" +
+            "Gamepads and the keyboard can be emulated at the same time.\n\n" +
             "Profiles are plain JSON files you can share (import / folder)."),
         [Topic.ProfileEditor] = ("Mapping",
             "Click a button on the picture → choose on the right what presses it, or \"Learn\" and press it on the controller.\n" +

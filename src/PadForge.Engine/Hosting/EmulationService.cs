@@ -3,6 +3,7 @@ using System.Text.Json;
 using PadForge.Core;
 using PadForge.Core.Feedback;
 using PadForge.Core.Hosting;
+using PadForge.Core.KeyboardMouse;
 using PadForge.Core.Mapping;
 using PadForge.Core.Profiles;
 using PadForge.Engine.AutoSwitch;
@@ -24,6 +25,7 @@ public sealed class EmulationService : IEmulationHost
     private readonly Lock _lock = new();
     private readonly EmulationEngine _engine;
     private readonly ProfileStore _profiles;
+    private readonly string _keyboardProfiles;
     private readonly string _settingsPath;
     private readonly string _mode;
     private readonly EmulationSettings _settings;
@@ -39,6 +41,7 @@ public sealed class EmulationService : IEmulationHost
     {
         _engine = engine;
         _profiles = profiles;
+        _keyboardProfiles = Path.Combine(profiles.Directory, KeyboardMouseLayout.ProfilesFolder);
         _settingsPath = settingsPath;
         _mode = mode;
         _settings = LoadSettings(settingsPath);
@@ -336,6 +339,7 @@ public sealed class EmulationService : IEmulationHost
     private void ApplyAutoSwitch(EmulationSession session)
     {
         var deviceId = session.SourceId;
+        if (IsKeyboard(deviceId)) return; // gamepad profiles (and their auto-switch) never apply to the keyboard
         var current = _active.GetValueOrDefault(deviceId);
         try
         {
@@ -379,12 +383,17 @@ public sealed class EmulationService : IEmulationHost
         _active[session.SourceId] = active;
     }
 
+    private static bool IsKeyboard(string deviceId) => deviceId == Input.KeyboardMouseProvider.DeviceId;
+
     private (Profile Profile, ActiveProfile Active) BaseProfile(DeviceAssignment a, VirtualPadKind target)
     {
+        if (IsKeyboard(a.DeviceId)) return KeyboardProfile(a, target);
         Profile profile;
-        if (a.ProfileFile is null)
+        if (a.ProfileFile is null || !File.Exists(Path.Combine(_profiles.Directory, a.ProfileFile)))
         {
+            // No profile, or it was deleted (possibly while shared by several pads): fall back to "buttons as is".
             profile = new Profile { Name = DefaultProfileName };
+            a = a with { ProfileFile = null };
         }
         else
         {
@@ -394,6 +403,26 @@ public sealed class EmulationService : IEmulationHost
         profile.Target = target;
         profile.HideSource = a.Hide;
         return (profile, new ActiveProfile(a.ProfileFile, profile.Name, null));
+    }
+
+    /// <summary>
+    /// The keyboard uses keyboard profiles (profiles/keyboard): the chosen one drives the keys → pad layout, and the
+    /// pad itself gets a pass-through mapping. A missing file (or an old gamepad profile name) falls back to the default.
+    /// </summary>
+    private (Profile Profile, ActiveProfile Active) KeyboardProfile(DeviceAssignment a, VirtualPadKind target)
+    {
+        var file = a.ProfileFile;
+        var path = file is null ? null : Path.Combine(_keyboardProfiles, file);
+        if (path is not null && !File.Exists(path))
+        {
+            file = null;
+            path = null;
+        }
+        if (_engine.Inputs.Find<Input.KeyboardMouseProvider>() is { } keyboard) keyboard.ActiveLayoutPath = path ?? keyboard.LayoutPath;
+
+        var name = path is null ? DefaultProfileName : KeyboardMouseLayout.Load(path).Name ?? Path.GetFileNameWithoutExtension(path);
+        var profile = new Profile { Name = name, Target = target, HideSource = a.Hide };
+        return (profile, new ActiveProfile(file, name, null));
     }
 
     private SessionDto ToDto(EmulationSession s, bool includeStates)

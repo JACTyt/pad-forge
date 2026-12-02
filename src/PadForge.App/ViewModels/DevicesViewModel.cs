@@ -73,13 +73,52 @@ public sealed partial class DevicesViewModel : PageViewModel
                     RebuildDetail();
                 }
             },
-            helpChanged: OnHelpTopicChanged)
+            helpChanged: OnHelpTopicChanged,
+            profileUsers: file => ProfileUsers(file, row),
+            profileDeleted: OnProfileDeleted)
         {
             DisplayName = row.Name,
         };
-        if (keepTab != DeviceDetailViewModel.TabKeys || detail.IsKeyboardMouse) detail.SelectedTab = keepTab;
+        // Keyboard: no gamepad "Mapping" tab (its keys are the mapping); gamepads: no "Keys" tab.
+        detail.SelectedTab = (keepTab, detail.IsKeyboardMouse) switch
+        {
+            (DeviceDetailViewModel.TabMapping, true) => DeviceDetailViewModel.TabKeys,
+            (DeviceDetailViewModel.TabKeys, false) => DeviceDetailViewModel.TabMapping,
+            _ => keepTab,
+        };
         Detail = detail;
         Detail.OnShown();
+        UpdateSessions();
+    }
+
+    /// <summary>Other gamepads (not <paramref name="except"/>) whose assignment uses the gamepad profile <paramref name="file"/>.</summary>
+    private IReadOnlyList<ProfileUser> ProfileUsers(string file, DeviceRowViewModel except)
+    {
+        RefreshAssignments();
+        return Rows
+            .Where(r => r != except && !r.IsKeyboardMouse)
+            .Where(r => r.Entries.Any(e => _assignments.TryGetValue(e.Id, out var a) && a.ProfileFile == file))
+            .Select(r => new ProfileUser(r.Name, r.Current.VidPid))
+            .ToList();
+    }
+
+    /// <summary>A gamepad profile went to the recycle bin: pads that shared it fall back to "buttons as is".</summary>
+    private void OnProfileDeleted(string file)
+    {
+        RefreshAssignments();
+        foreach (var e in Rows.Where(r => !r.IsKeyboardMouse).SelectMany(r => r.Entries))
+        {
+            if (!_assignments.TryGetValue(e.Id, out var a) || a.ProfileFile != file) continue;
+            try
+            {
+                _services.Host.Apply(a with { ProfileFile = null });
+            }
+            catch (InvalidOperationException ex)
+            {
+                Toasts.Error(ex.Message);
+            }
+        }
+        RefreshAssignments();
         UpdateSessions();
     }
 

@@ -19,6 +19,74 @@ public static partial class Strings
         ["Емуляція у фоновому агенті"] = "Emulation in background agent",
         ["Емуляція в процесі вікна"] = "Emulation inside the window",
 
+        // Toasts
+        ["Помилка"] = "Error",
+        ["Увага"] = "Warning",
+        ["Готово"] = "Done",
+        ["Інформація"] = "Info",
+        ["Закрити"] = "Close",
+        ["Несподівана помилка ({0})"] = "Unexpected error ({0})",
+
+        // Redesign: devices, test, settings, drivers
+        ["Оберіть контролер ліворуч"] = "Pick a controller on the left",
+        ["Тут з’являться емуляція, маппінг, профілі й тест вибраного пристрою."] =
+            "Emulation, mapping, profiles and the live test for the selected device appear here.",
+        ["Тип віртуального контролера"] = "Virtual controller type",
+        ["Яким пристроєм гра бачитиме цей контролер."] = "Which device the game will see this controller as.",
+        ["Windows бачить цей геймпад двічі — оберіть, звідки читати."] =
+            "Windows sees this gamepad twice — choose which one to read from.",
+        ["Миттєво вимикає емуляцію клавіатури й миші."] = "Instantly turns keyboard & mouse emulation off.",
+        ["в ефірі"] = "live",
+        ["Створіть профіль, щоб перепризначити кнопки, налаштувати мертві зони й криві стіків."] =
+            "Create a profile to remap buttons and tune dead zones and stick curves.",
+        ["Затримка"] = "Latency",
+        ["Кадрів"] = "Frames",
+        ["Вібрація від гри"] = "Rumble from the game",
+        ["Перевірити моторчики"] = "Test the motors",
+        ["Натисніть будь-яку кнопку"] = "Press any button",
+        ["Увімкнути емуляцію"] = "Start emulation",
+        ["Увімкніть її, щоб побачити, що отримує гра після маппінгу."] =
+            "Turn it on to see what the game receives after mapping.",
+        ["Вигляд"] = "Appearance",
+        ["Змінюється одразу, без перезапуску."] = "Applies instantly, no restart.",
+        ["Мова інтерфейсу"] = "Interface language",
+        ["Вікно перебудується; емуляція не зупиняється."] = "The window is rebuilt; emulation keeps running.",
+        ["Емуляція відновиться сама після входу в систему."] = "Emulation resumes by itself after you sign in.",
+        ["Вікно не з’являтиметься при старті."] = "The window won’t pop up at startup.",
+        ["Інакше хрестик повністю закриває програму."] = "Otherwise the close button quits the app.",
+        ["{0} Гц"] = "{0} Hz",
+        ["Частота опитування: {0} Гц"] = "Polling rate: {0} Hz",
+        ["Папка даних"] = "Data folder",
+        ["Відкрити"] = "Open",
+        ["Компоненти"] = "Components",
+        ["працює"] = "working",
+
+        // Profile kinds, scope and sharing
+        ["{0}: це профіль геймпада — його не можна застосувати до клавіатури."] =
+            "{0}: this is a gamepad profile — it can’t be applied to the keyboard.",
+        ["{0}: це профіль клавіатури — його не можна застосувати до геймпада."] =
+            "{0}: this is a keyboard profile — it can’t be applied to a gamepad.",
+        ["«{0}» тепер глобальний."] = "“{0}” is now global.",
+        ["«{0}» тепер лише для цієї моделі."] = "“{0}” is now only for this model.",
+        ["Глобальний"] = "Global",
+        ["Лише ця модель"] = "This model only",
+        ["Глобальний: доступний усім геймпадам. Натисніть, щоб прив’язати до цієї моделі."] =
+            "Global: available to every gamepad. Click to bind it to this model.",
+        ["Лише для цієї моделі контролера. Натисніть, щоб зробити глобальним."] =
+            "Only for this controller model. Click to make it global.",
+        ["Модель цього контролера невідома, тому профіль може бути лише глобальним."] =
+            "This controller’s model is unknown, so the profile can only be global.",
+        ["Профіль використовує «{0}» іншої моделі, тому він має лишатися глобальним."] =
+            "“{0}” (another model) uses this profile, so it has to stay global.",
+        ["Один профіль можна застосувати до кількох геймпадів."] = "One profile can be used by several gamepads.",
+        ["Профілі клавіатури окремі від профілів геймпада."] = "Keyboard profiles are separate from gamepad profiles.",
+        ["Цей профіль використовують кілька контролерів; зміни діють на всі."] =
+            "Several controllers use this profile; changes apply to all of them.",
+        ["Порожній файл."] = "Empty file.",
+        ["Профіль клавіатури"] = "Keyboard profile",
+        ["профіль клавіатури"] = "keyboard profile",
+        ["клавіш: {0}"] = "{0} keys",
+
         // Pads & layout
         ["DirectInput-геймпад"] = "DirectInput gamepad",
         ["Лівий стік X"] = "Left stick X",

@@ -6,51 +6,75 @@
              x:DataType="vm:DriversViewModel"
              x:Name="Root">
   <ScrollViewer>
-    <StackPanel Margin="32,24" Spacing="12">
+    <StackPanel Classes="enter" Margin="32,24,32,32" MaxWidth="760">
       <TextBlock Classes="h1" Text="{l:T 'Драйвери'}" />
-      <TextBlock Classes="muted" Text="{l:T 'PadForge не встановлює драйвери без вашої згоди. Після встановлення драйвера емуляції перезапустіть PadForge.'}" />
+      <TextBlock Classes="muted" Margin="0,6,0,0"
+                 Text="{l:T 'PadForge не встановлює драйвери без вашої згоди. Після встановлення драйвера емуляції перезапустіть PadForge.'}" />
 
-      <ItemsControl ItemsSource="{Binding Drivers}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:DriverStatus">
-            <Border Classes="card">
-              <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Spacing="2">
-                  <TextBlock Classes="h2" Text="{Binding Name}" />
-                  <TextBlock Classes="muted" FontSize="12" Text="{Binding Purpose}" />
-                  <TextBlock FontSize="12" Text="{Binding State}" Classes.ok="{Binding IsOk}" Classes.warn="{Binding !IsOk}" />
-                </StackPanel>
-                <Button Grid.Column="1" VerticalAlignment="Center" Content="{l:T 'Завантажити…'}"
-                        IsVisible="{Binding !IsOk}"
-                        Command="{Binding #Root.((vm:DriversViewModel)DataContext).DownloadCommand}"
-                        CommandParameter="{Binding}" />
-              </Grid>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <TextBlock Classes="section" Text="{l:T 'Компоненти'}" />
+      <Border Classes="group">
+        <ItemsControl Classes="rows" ItemsSource="{Binding Drivers}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DriverStatus">
+              <StackPanel>
+                <Grid Classes="row" ColumnDefinitions="Auto,*,Auto">
+                  <Border Classes="rowIcon"><PathIcon Data="{StaticResource Icon.Chip}" /></Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="rowTitle" Text="{Binding Name}" VerticalAlignment="Center" />
+                      <Border Classes="pill live" IsVisible="{Binding IsOk}" Padding="6,1">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <PathIcon Width="11" Height="11" Data="{StaticResource Icon.CheckCircle}" Foreground="{DynamicResource Pf.Live}" />
+                          <TextBlock Classes="small" Text="{l:T 'працює'}" />
+                        </StackPanel>
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Classes="rowHint" Text="{Binding Purpose}" />
+                    <TextBlock Classes="warn small" Text="{Binding State}" IsVisible="{Binding !IsOk}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <Button Grid.Column="2" Classes="accent" VerticalAlignment="Center" IsVisible="{Binding !IsOk}"
+                          Command="{Binding #Root.((vm:DriversViewModel)DataContext).DownloadCommand}" CommandParameter="{Binding}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <PathIcon Classes="small" Data="{StaticResource Icon.Download}" />
+                      <TextBlock Text="{l:T 'Завантажити…'}" />
+                    </StackPanel>
+                  </Button>
+                </Grid>
+                <Border Classes="hair" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
 
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="{l:T 'Приховані PadForge пристрої'}" />
-          <ItemsControl ItemsSource="{Binding HiddenDevices}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <TextBlock FontFamily="Consolas,monospace" FontSize="12" Text="{Binding}" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Classes="muted" FontSize="12"
-                     Text="{l:T 'Якщо контролер «зник» для всіх програм (наприклад, після збою), натисніть кнопку нижче.'}" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="{l:T 'Аварійно відновити'}" Command="{Binding RestoreHiddenCommand}" />
-            <Button Content="{l:T 'Оновити'}" Command="{Binding RefreshCommand}" />
-          </StackPanel>
-          <TextBlock Classes="muted" Text="{Binding Message}"
-                     IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <TextBlock Classes="section" Text="{l:T 'Приховані PadForge пристрої'}" />
+      <Border Classes="group">
+        <StackPanel>
+          <Grid Classes="row" ColumnDefinitions="Auto,*">
+            <Border Classes="rowIcon"><PathIcon Data="{StaticResource Icon.EyeOffOutline}" /></Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+              <TextBlock Classes="rowHint" Margin="0"
+                         Text="{l:T 'Якщо контролер «зник» для всіх програм (наприклад, після збою), натисніть кнопку нижче.'}" />
+              <ItemsControl ItemsSource="{Binding HiddenDevices}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <SelectableTextBlock FontFamily="Consolas,monospace" FontSize="12" Text="{Binding}" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                <Button Command="{Binding RestoreHiddenCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Classes="small" Data="{StaticResource Icon.Refresh}" Foreground="{DynamicResource Pf.Warn}" />
+                    <TextBlock Text="{l:T 'Аварійно відновити'}" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="{l:T 'Оновити'}">
+                  <PathIcon Data="{StaticResource Icon.Refresh}" />
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </Grid>
         </StackPanel>
       </Border>
     </StackPanel>

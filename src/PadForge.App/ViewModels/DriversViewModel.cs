@@ -18,9 +18,6 @@ public sealed partial class DriversViewModel(AppServices services) : PageViewMod
     public ObservableCollection<DriverStatus> Drivers { get; } = [];
     public ObservableCollection<string> HiddenDevices { get; } = [];
 
-    [ObservableProperty]
-    private string? _message;
-
     public override void OnActivated() => Refresh();
 
     [RelayCommand]
@@ -50,7 +47,7 @@ public sealed partial class DriversViewModel(AppServices services) : PageViewMod
         }
         catch (InvalidOperationException ex)
         {
-            Message = ex.Message;
+            Toasts.Error(ex.Message, Title);
         }
     }
 
@@ -62,11 +59,12 @@ public sealed partial class DriversViewModel(AppServices services) : PageViewMod
     {
         try
         {
-            Message = services.Host.RestoreHiddenDevices() ?? L.T("Усі пристрої, приховані PadForge, знову видимі.");
+            if (services.Host.RestoreHiddenDevices() is { } problem) Toasts.Warning(problem, Title);
+            else Toasts.Success(L.T("Усі пристрої, приховані PadForge, знову видимі."));
         }
         catch (InvalidOperationException ex)
         {
-            Message = ex.Message;
+            Toasts.Error(ex.Message, Title);
         }
         Refresh();
     }

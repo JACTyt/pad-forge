@@ -109,4 +109,32 @@ public class ProfileTests
             Directory.Delete(baseDir, recursive: true);
         }
     }
+
+    [Fact]
+    public void DeviceMatch_ForModel_BindsToVidPid_AndFitsOnlyThatModel()
+    {
+        var local = DeviceMatch.ForModel("054c:09cc");
+        Assert.False(local.IsAnyDevice());
+        Assert.Equal(("054C", "09CC"), (local.Vid, local.Pid));
+        Assert.True(local.Fits("054C:09CC", "Wireless Controller", "dinput"));
+        Assert.False(local.Fits("045E:028E", "Xbox Controller", "xinput"));
+
+        var global = new DeviceMatch();
+        Assert.True(global.IsAnyDevice());
+        Assert.True(global.Fits("045E:028E", "Xbox Controller", "xinput"));
+    }
+
+    [Fact]
+    public void DeviceMatch_ForModel_UnknownId_IsGlobal()
+    {
+        Assert.True(DeviceMatch.ForModel("----:----").IsAnyDevice());
+        Assert.True(DeviceMatch.ForModel(null).IsAnyDevice());
+    }
+
+    [Fact]
+    public void DeviceMatch_HelpersAreNotSerialized()
+    {
+        var json = ProfileSerializer.Serialize(new Profile { Name = "x" });
+        Assert.DoesNotContain("isAnyDevice", json, StringComparison.OrdinalIgnoreCase);
+    }
 }

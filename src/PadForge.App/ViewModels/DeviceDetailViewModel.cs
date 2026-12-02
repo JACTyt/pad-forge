@@ -7,6 +7,7 @@ using PadForge.App.Services;
 using PadForge.Core;
 using PadForge.Core.Feedback;
 using PadForge.Core.Hosting;
+using PadForge.Core.KeyboardMouse;
 using PadForge.Core.Profiles;
 
 namespace PadForge.App.ViewModels;
@@ -37,10 +38,32 @@ public sealed partial class InputOption(DeviceDto device) : ObservableObject
     [ObservableProperty] private bool _isSelected;
 }
 
+/// <summary>A profile as listed on a device page.</summary>
 public sealed record ProfileRow(string? FileName, string Name, string Target, string? Auto, bool IsAssigned, bool IsDefault)
 {
     public bool HasAuto => Auto is not null;
+
+    /// <summary>Keyboard profile (only ever listed for the keyboard &amp; mouse).</summary>
+    public bool IsKeyboard { get; init; }
+
+    /// <summary>Gamepad profile bound to one controller model; otherwise global.</summary>
+    public bool IsLocal { get; init; }
+
+    public bool CanChangeScope => !IsDefault && !IsKeyboard;
+    public bool IsGlobal => CanChangeScope && !IsLocal;
+
+    /// <summary>Other controllers that use this profile too, e.g. "Pad 2, Pad 3".</summary>
+    public string? SharedWith { get; init; }
+
+    public bool IsShared => SharedWith is not null;
+
+    public string ScopeTip => IsLocal
+        ? L.T("Лише для цієї моделі контролера. Натисніть, щоб зробити глобальним.")
+        : L.T("Глобальний: доступний усім геймпадам. Натисніть, щоб прив’язати до цієї моделі.");
 }
+
+/// <summary>Another controller that uses a profile (for sharing info and scope checks).</summary>
+public sealed record ProfileUser(string Name, string VidPid);
 
 /// <summary>Live view of one pad state (sticks, triggers, pressed buttons).</summary>
 public sealed partial class PadSnapshot : ObservableObject
@@ -52,6 +75,7 @@ public sealed partial class PadSnapshot : ObservableObject
     [ObservableProperty] private double _rightY;
     [ObservableProperty] private double _leftTrigger;
     [ObservableProperty] private double _rightTrigger;
+    [ObservableProperty] private bool _hasPressed;
 
     public ObservableCollection<string> Pressed { get; } = [];
 
@@ -73,6 +97,7 @@ public sealed partial class PadSnapshot : ObservableObject
         {
             if (s.IsPressed(i)) Pressed.Add(Enum.IsDefined((PadButton)i) ? ((PadButton)i).ToString() : "button" + i);
         }
+        HasPressed = Pressed.Count > 0;
     }
 }
 
@@ -87,17 +112,22 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     private readonly AppServices _services;
     private readonly Action<DeviceDto> _switchInput;
     private readonly Action _helpChanged;
+    private readonly Func<string, IReadOnlyList<ProfileUser>> _profileUsers;
+    private readonly Action<string> _profileDeleted;
     private readonly DispatcherTimer _testTimer;
     private DeviceAssignment _assignment;
     private bool _suppress;
     private bool _shown;
 
     public DeviceDetailViewModel(AppServices services, DeviceDto device, IReadOnlyList<DeviceDto> entries,
-        IReadOnlyList<VirtualPadKind> supported, Action<DeviceDto> switchInput, Action helpChanged)
+        IReadOnlyList<VirtualPadKind> supported, Action<DeviceDto> switchInput, Action helpChanged,
+        Func<string, IReadOnlyList<ProfileUser>>? profileUsers = null, Action<string>? profileDeleted = null)
     {
         _services = services;
         _switchInput = switchInput;
         _helpChanged = helpChanged;
+        _profileUsers = profileUsers ?? (_ => []);
+        _profileDeleted = profileDeleted ?? (_ => { });
         Device = device;
         foreach (var e in entries) Inputs.Add(new InputOption(e) { IsSelected = e.Id == device.Id });
 
@@ -120,8 +150,8 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
         Hide = _assignment.Hide && device.CanHide;
         _suppress = false;
 
-        if (IsKeyboardMouse) KeyboardEditor = new KeyboardMouseEditorViewModel(services, () => { }, embedded: true);
         ReloadProfiles();
+        RebuildKeyboardEditor();
         RebuildEditor();
         _testTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => UpdateTest());
     }
@@ -154,7 +184,7 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     public ObservableCollection<ProfileRow> Profiles { get; } = [];
     public PadSnapshot Physical { get; } = new();
     public PadSnapshot Virtual { get; } = new();
-    public KeyboardMouseEditorViewModel? KeyboardEditor { get; }
+    [ObservableProperty] private KeyboardMouseEditorViewModel? _keyboardEditor;
 
     /// <summary>Set by the view: file picker for profile import.</summary>
     public Func<Task<IReadOnlyList<string>>>? PickFiles { get; set; }
@@ -166,8 +196,27 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _activeProfile = "";
     [ObservableProperty] private string? _autoExe;
-    [ObservableProperty] private string? _error;
-    [ObservableProperty] private string? _message;
+    /// <summary>Setting a non-null value pops up an error toast (every time, even if the text repeats).</summary>
+    public string? Error
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value is not null) Toasts.Error(value, Name);
+        }
+    }
+
+    /// <summary>Setting a non-null value pops up a confirmation toast.</summary>
+    public string? Message
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value is not null) Toasts.Success(value);
+        }
+    }
     [ObservableProperty] private string _testStats = "";
     [ObservableProperty] private int _selectedTab;
 
@@ -178,6 +227,19 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     public bool HasEditor => Editor is not null;
     public bool HasAuto => AutoExe is not null;
     partial void OnAutoExeChanged(string? value) => OnPropertyChanged(nameof(HasAuto));
+
+    // ---------- test page readouts ----------
+    [ObservableProperty] private bool _hasVirtual;
+    [ObservableProperty] private string _latencyText = "—";
+    [ObservableProperty] private string _framesText = "—";
+    [ObservableProperty] private double _feedbackLow;
+    [ObservableProperty] private double _feedbackHigh;
+    [ObservableProperty] private string? _lightbar;
+    public string TargetName => HeroKind.ToDisplayName();
+    partial void OnHeroKindChanged(VirtualPadKind value) => OnPropertyChanged(nameof(TargetName));
+
+    [RelayCommand]
+    private void StartEmulation() => IsEmulating = true;
 
     public PageHelp.Topic HelpTopic => SelectedTab switch
     {
@@ -303,12 +365,19 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
 
     private void RebuildEditor()
     {
-        if (_assignment.ProfileFile is not { } file)
+        // The keyboard has its own profiles (edited on the Keys tab); gamepad profiles never apply to it.
+        if (IsKeyboardMouse || _assignment.ProfileFile is not { } file)
         {
             Editor = null;
             return;
         }
-        var loaded = ProfileStore.Load(Path.Combine(_services.Profiles.Directory, file));
+        var path = Path.Combine(_services.Profiles.Directory, file);
+        if (!File.Exists(path))
+        {
+            Editor = null;
+            return;
+        }
+        var loaded = ProfileStore.Load(path);
         if (loaded.Profile is null)
         {
             Editor = null;
@@ -326,29 +395,79 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
         RebuildEditor();
     }
 
-    /// <summary>"Default" has nothing to edit: create a profile for this device and assign it.</summary>
+    /// <summary>"Default" has nothing to edit: create a profile for this controller model and assign it.</summary>
     [RelayCommand]
     private void CreateProfileForDevice()
     {
+        if (IsKeyboardMouse)
+        {
+            SelectedTab = TabKeys;
+            return;
+        }
         var name = UniqueName(Name);
-        var path = _services.Profiles.Save(new Profile { Name = name, Target = _assignment.Target });
+        var path = _services.Profiles.Save(new Profile
+        {
+            Name = name,
+            Target = _assignment.Target,
+            Source = new SourceSelector { Match = DeviceMatch.ForModel(Device.VidPid) },
+        });
         Assign(Path.GetFileName(path));
         SelectedTab = TabMapping;
     }
 
     // ---------- profiles ----------
 
+    private string KeyboardProfilesDirectory => Path.Combine(_services.Profiles.Directory, KeyboardMouseLayout.ProfilesFolder);
+
+    /// <summary>Folder of the profiles this device can use.</summary>
+    private string ProfilesDirectory => IsKeyboardMouse ? KeyboardProfilesDirectory : _services.Profiles.Directory;
+
+    /// <summary>Keyboard profile file in use, or null for the default one.</summary>
+    private string? ActiveKeyboardProfilePath =>
+        _assignment.ProfileFile is { } f && File.Exists(Path.Combine(KeyboardProfilesDirectory, f))
+            ? Path.Combine(KeyboardProfilesDirectory, f)
+            : null;
+
+    private void RebuildKeyboardEditor()
+    {
+        if (!IsKeyboardMouse) return;
+        KeyboardEditor = new KeyboardMouseEditorViewModel(_services, () => { }, embedded: true, path: ActiveKeyboardProfilePath);
+    }
+
     private void ReloadProfiles()
     {
         Profiles.Clear();
-        Profiles.Add(new ProfileRow(null, L.T("За замовчуванням"), L.T("кнопки як є"), null, _assignment.ProfileFile is null, true));
-        foreach (var r in _services.Profiles.LoadAll().Where(r => r.Profile is not null))
+        if (IsKeyboardMouse)
         {
-            var p = r.Profile!;
-            var file = Path.GetFileName(r.Path);
-            Profiles.Add(new ProfileRow(file, p.Name, p.Target.ToDisplayName(),
-                p.AutoSwitch?.Processes is { Count: > 0 } procs ? string.Join(", ", procs) : null,
-                _assignment.ProfileFile == file, false));
+            var active = ActiveKeyboardProfilePath;
+            Profiles.Add(new ProfileRow(null, L.T("За замовчуванням"), L.T("профіль клавіатури"), null, active is null, true)
+                { IsKeyboard = true });
+            foreach (var (file, layout) in KeyboardMouseLayout.LoadAll(KeyboardProfilesDirectory))
+            {
+                Profiles.Add(new ProfileRow(file, layout.Name ?? Path.GetFileNameWithoutExtension(file),
+                    L.F("клавіш: {0}", layout.Bindings.Count), null, active is not null && _assignment.ProfileFile == file, false)
+                    { IsKeyboard = true });
+            }
+        }
+        else
+        {
+            var assignedExists = _assignment.ProfileFile is { } af && File.Exists(Path.Combine(_services.Profiles.Directory, af));
+            Profiles.Add(new ProfileRow(null, L.T("За замовчуванням"), L.T("кнопки як є"), null, !assignedExists, true));
+            foreach (var r in _services.Profiles.LoadAll().Where(r => r.Profile is not null))
+            {
+                var p = r.Profile!;
+                var file = Path.GetFileName(r.Path);
+                var assigned = _assignment.ProfileFile == file;
+                // Global profiles and the ones bound to this controller model; never another model's.
+                if (!assigned && !p.Source.Match.Fits(Device.VidPid, Device.Name, Device.Api)) continue;
+                var users = _profileUsers(file);
+                Profiles.Add(new ProfileRow(file, p.Name, p.Target.ToDisplayName(),
+                    p.AutoSwitch?.Processes is { Count: > 0 } procs ? string.Join(", ", procs) : null, assigned, false)
+                {
+                    IsLocal = !p.Source.Match.IsAnyDevice(),
+                    SharedWith = users.Count > 0 ? string.Join(", ", users.Select(u => u.Name)) : null,
+                });
+            }
         }
         if (!_services.Host.GetSessions(false).Any(s => s.DeviceId == Device.Id)) ActiveProfile = AssignedProfileName();
     }
@@ -358,6 +477,7 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
         Push(_assignment with { ProfileFile = file });
         ReloadProfiles();
         RebuildEditor();
+        RebuildKeyboardEditor();
     }
 
     [RelayCommand]
@@ -366,6 +486,12 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void EditProfile(ProfileRow row)
     {
+        if (IsKeyboardMouse)
+        {
+            if (!row.IsAssigned) Assign(row.FileName);
+            SelectedTab = TabKeys;
+            return;
+        }
         if (row.IsDefault)
         {
             CreateProfileForDevice();
@@ -378,6 +504,18 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void NewProfile()
     {
+        if (IsKeyboardMouse)
+        {
+            // Start from the layout in use, so tweaking a copy is one click away.
+            var layout = KeyboardMouseLayout.Load(ActiveKeyboardProfilePath
+                                                  ?? Path.Combine(_services.Paths.DataDirectory, KeyboardMouseLayout.FileName));
+            layout.Name = UniqueName(L.T("Профіль клавіатури"));
+            var file = ProfileStore.ToFileName(layout.Name);
+            layout.Save(Path.Combine(KeyboardProfilesDirectory, file));
+            Assign(file);
+            SelectedTab = TabKeys;
+            return;
+        }
         var path = _services.Profiles.Save(new Profile { Name = UniqueName(L.T("Новий профіль")), Target = _assignment.Target });
         Assign(Path.GetFileName(path));
         SelectedTab = TabMapping;
@@ -387,10 +525,64 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     private void DuplicateProfile(ProfileRow row)
     {
         if (row.FileName is null) return;
+        if (IsKeyboardMouse)
+        {
+            var layout = KeyboardMouseLayout.Load(Path.Combine(KeyboardProfilesDirectory, row.FileName));
+            layout.Name = UniqueName(row.Name + L.T(" (копія)"));
+            layout.Save(Path.Combine(KeyboardProfilesDirectory, ProfileStore.ToFileName(layout.Name)));
+            ReloadProfiles();
+            return;
+        }
         var loaded = ProfileStore.Load(Path.Combine(_services.Profiles.Directory, row.FileName)).Profile;
         if (loaded is null) return;
         loaded.Name = UniqueName(loaded.Name + L.T(" (копія)"));
         _services.Profiles.Save(loaded);
+        ReloadProfiles();
+    }
+
+    /// <summary>Global ↔ bound to this controller model.</summary>
+    [RelayCommand]
+    private void ToggleScope(ProfileRow row)
+    {
+        if (!row.CanChangeScope || row.FileName is null) return;
+        var loaded = ProfileStore.Load(Path.Combine(_services.Profiles.Directory, row.FileName));
+        if (loaded.Profile is not { } profile)
+        {
+            Error = loaded.Error;
+            return;
+        }
+
+        if (row.IsLocal)
+        {
+            profile.Source.Match = new DeviceMatch();
+        }
+        else
+        {
+            var local = DeviceMatch.ForModel(Device.VidPid);
+            if (local.IsAnyDevice())
+            {
+                Error = L.T("Модель цього контролера невідома, тому профіль може бути лише глобальним.");
+                return;
+            }
+            if (_profileUsers(row.FileName).FirstOrDefault(u => !local.Fits(u.VidPid, null, null)) is { } other)
+            {
+                Error = L.F("Профіль використовує «{0}» іншої моделі, тому він має лишатися глобальним.", other.Name);
+                return;
+            }
+            profile.Source.Match = local;
+        }
+
+        try
+        {
+            _services.Profiles.Save(profile, row.FileName);
+            _services.Host.OnProfileSaved(row.FileName);
+            Toasts.Success(row.IsLocal ? L.F("«{0}» тепер глобальний.", row.Name) : L.F("«{0}» тепер лише для цієї моделі.", row.Name));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
+                                       or ProfileValidationException)
+        {
+            Error = ex.Message;
+        }
         ReloadProfiles();
     }
 
@@ -399,22 +591,25 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     {
         if (row.FileName is null) return;
         if (row.IsAssigned) Assign(null);
-        Shell.MoveToRecycleBin(Path.Combine(_services.Profiles.Directory, row.FileName));
+        Shell.MoveToRecycleBin(Path.Combine(ProfilesDirectory, row.FileName));
+        // Other pads that shared it go back to "buttons as is" instead of failing to start.
+        if (!IsKeyboardMouse) _profileDeleted(row.FileName);
         Message = L.F("«{0}» переміщено в кошик.", row.Name);
         ReloadProfiles();
+        RebuildKeyboardEditor();
     }
 
     [RelayCommand]
     private void OpenJson(ProfileRow row)
     {
-        if (row.FileName is not null) Shell.Open(Path.Combine(_services.Profiles.Directory, row.FileName));
+        if (row.FileName is not null) Shell.Open(Path.Combine(ProfilesDirectory, row.FileName));
     }
 
     [RelayCommand]
     private void OpenProfilesFolder()
     {
-        Directory.CreateDirectory(_services.Profiles.Directory);
-        Shell.Open(_services.Profiles.Directory);
+        Directory.CreateDirectory(ProfilesDirectory);
+        Shell.Open(ProfilesDirectory);
     }
 
     [RelayCommand]
@@ -426,7 +621,24 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
         {
             try
             {
-                var p = ProfileSerializer.Deserialize(await File.ReadAllTextAsync(file));
+                var json = await File.ReadAllTextAsync(file);
+                if (IsKeyboardMouse != IsKeyboardProfileJson(json))
+                {
+                    Error = IsKeyboardMouse
+                        ? L.F("{0}: це профіль геймпада — його не можна застосувати до клавіатури.", Path.GetFileName(file))
+                        : L.F("{0}: це профіль клавіатури — його не можна застосувати до геймпада.", Path.GetFileName(file));
+                    continue;
+                }
+                if (IsKeyboardMouse)
+                {
+                    var layout = System.Text.Json.JsonSerializer.Deserialize<KeyboardMouseLayout>(json, ProfileSerializer.Options)
+                                 ?? throw new System.Text.Json.JsonException(L.T("Порожній файл."));
+                    layout.Name = UniqueName(layout.Name ?? Path.GetFileNameWithoutExtension(file));
+                    layout.Save(Path.Combine(KeyboardProfilesDirectory, ProfileStore.ToFileName(layout.Name)));
+                    names.Add(layout.Name);
+                    continue;
+                }
+                var p = ProfileSerializer.Deserialize(json);
                 if (Profiles.Any(r => string.Equals(r.Name, p.Name, StringComparison.OrdinalIgnoreCase))) p.Name = UniqueName(p.Name);
                 _services.Profiles.Save(p);
                 names.Add(p.Name);
@@ -440,10 +652,36 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
         ReloadProfiles();
     }
 
+    /// <summary>Keyboard profiles carry key "bindings"; gamepad profiles never do.</summary>
+    private static bool IsKeyboardProfileJson(string json)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            return doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                   && doc.RootElement.EnumerateObject().Any(p => string.Equals(p.Name, "bindings", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
+    }
+
     private string UniqueName(string baseName)
     {
-        var taken = _services.Profiles.LoadAll().Select(r => r.Profile?.Name ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var files = _services.Profiles.LoadAll().Select(r => Path.GetFileName(r.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> taken, files;
+        if (IsKeyboardMouse)
+        {
+            var all = KeyboardMouseLayout.LoadAll(KeyboardProfilesDirectory);
+            taken = all.Select(x => x.Layout.Name ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
+            files = all.Select(x => x.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        else
+        {
+            var all = _services.Profiles.LoadAll();
+            taken = all.Select(r => r.Profile?.Name ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
+            files = all.Select(r => Path.GetFileName(r.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
         var name = baseName;
         for (var n = 2; taken.Contains(name) || files.Contains(ProfileStore.ToFileName(name)); n++) name = $"{baseName} {n}";
         return name;
@@ -463,8 +701,13 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
                     Live.Update(raw.ToPadState());
                 }
                 TestStats = L.T("Емуляція вимкнена — показано лише фізичний стан.");
+                HasVirtual = false;
+                LatencyText = FramesText = "—";
+                FeedbackLow = FeedbackHigh = 0;
+                Lightbar = null;
                 return;
             }
+            HasVirtual = s.Mapped is not null;
             if (s.Raw is not null) Physical.Update(s.Raw.ToPadState());
             if (s.Mapped is not null)
             {
@@ -472,6 +715,11 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
                 Live.Update(s.Mapped.ToPadState());
             }
             var fb = s.LastFeedback;
+            LatencyText = L.F("{0:F2} мс", s.LastLatencyMs);
+            FramesText = s.Frames.ToString("N0");
+            FeedbackLow = fb.LowFreq;
+            FeedbackHigh = fb.HighFreq;
+            Lightbar = fb.Lightbar?.ToString();
             TestStats = L.F("{0:F3} мс · кадрів {1:N0}", s.LastLatencyMs, s.Frames) +
                         $" · rumble {fb.LowFreq:P0}/{fb.HighFreq:P0}" + (fb.Lightbar is { } c ? $" · {c}" : "");
         }
@@ -489,7 +737,7 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
         }
         catch (InvalidOperationException ex)
         {
-            TestStats = ex.Message;
+            Error = ex.Message;
         }
     }
 

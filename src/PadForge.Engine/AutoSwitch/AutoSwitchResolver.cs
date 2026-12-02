@@ -16,10 +16,8 @@ public static class AutoSwitchResolver
         return profiles
             .Where(c => c.Profile.AutoSwitch?.Processes.Any(p => string.Equals(
                 Path.GetFileName(p), foregroundExe, StringComparison.OrdinalIgnoreCase)) == true)
-            .Where(c => device is null ? IsAnyDevice(c.Profile.Source.Match) : device.Matches(c.Profile.Source.Match))
+            .Where(c => device is null ? c.Profile.Source.Match.IsAnyDevice() : device.Matches(c.Profile.Source.Match))
             .OrderBy(c => c.FileName, StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault();
     }
-
-    private static bool IsAnyDevice(DeviceMatch m) => m.Vid is null && m.Pid is null && m.Name is null && m.Api is null;
 }

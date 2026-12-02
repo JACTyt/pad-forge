@@ -36,6 +36,18 @@ public sealed class App : Application
             _services = AppServices.Create(paths);
             Themes.Apply(_services.Settings.Theme);
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            // A bug in a handler must not kill the emulator UI: report it and carry on.
+            Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                e.Handled = true;
+                LogUiError(paths, e.Exception);
+                Toasts.Error(e.Exception.Message, L.F("Несподівана помилка ({0})", e.Exception.GetType().Name));
+            };
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                e.SetObserved();
+                Toasts.Error(e.Exception.GetBaseException().Message);
+            };
             desktop.ShutdownRequested += (_, _) => _services?.Dispose();
 
             _idleIcon = AppIcon.Create();
@@ -50,6 +62,20 @@ public sealed class App : Application
             if (!minimized) RequestShow();
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void LogUiError(AppPaths paths, Exception ex)
+    {
+        try
+        {
+            var dir = Path.Combine(paths.DataDirectory, "logs");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "ui.log"), $"{DateTime.Now:O} {ex}{Environment.NewLine}");
+        }
+        catch (IOException)
+        {
+            // Logging must never take the UI down.
+        }
     }
 
     private void CreateTray()
@@ -110,6 +136,7 @@ public sealed class App : Application
         catch (InvalidOperationException ex)
         {
             if (_tray is not null) _tray.ToolTipText = "PadForge — " + ex.Message;
+            Toasts.Error(ex.Message);
         }
         UpdateTray();
     }

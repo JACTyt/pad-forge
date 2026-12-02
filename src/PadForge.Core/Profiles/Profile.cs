@@ -53,6 +53,29 @@ public sealed class DeviceMatch
     public string? Name { get; set; }
     /// <summary>Input API: "xinput", "dinput", "hid".</summary>
     public string? Api { get; set; }
+
+    /// <summary>True for a global profile (fits every gamepad); false for one bound to a controller model.</summary>
+    public bool IsAnyDevice() => Vid is null && Pid is null && Name is null && Api is null;
+
+    /// <summary>Profile bound to one controller model (VID:PID, e.g. "054C:09CC"); global when the id is unknown.</summary>
+    public static DeviceMatch ForModel(string? vidPid)
+    {
+        var parts = vidPid?.Split(':');
+        return parts is [{ Length: 4 } vid, { Length: 4 } pid] && vid.All(Uri.IsHexDigit) && pid.All(Uri.IsHexDigit)
+            ? new DeviceMatch { Vid = vid.ToUpperInvariant(), Pid = pid.ToUpperInvariant() }
+            : new DeviceMatch();
+    }
+
+    /// <summary>Same rules as the engine's device matching, for a device known only by VID:PID, name and API.</summary>
+    public bool Fits(string? vidPid, string? name, string? api)
+    {
+        var parts = vidPid?.Split(':');
+        string? vid = parts is [var v, _] ? v : null, pid = parts is [_, var p] ? p : null;
+        return (Vid is null || string.Equals(Vid, vid, StringComparison.OrdinalIgnoreCase))
+               && (Pid is null || string.Equals(Pid, pid, StringComparison.OrdinalIgnoreCase))
+               && (Name is null || name?.Contains(Name, StringComparison.OrdinalIgnoreCase) == true)
+               && (Api is null || string.Equals(Api, api, StringComparison.OrdinalIgnoreCase));
+    }
 }
 
 public sealed class AutoSwitchSettings

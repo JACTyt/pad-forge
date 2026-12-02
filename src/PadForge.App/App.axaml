@@ -23,7 +23,13 @@
           <SolidColorBrush x:Key="Pf.Live" Color="#2BD47D" />
           <SolidColorBrush x:Key="Pf.LiveSoft" Color="#1F2BD47D" />
           <SolidColorBrush x:Key="Pf.Warn" Color="#F5A524" />
+          <SolidColorBrush x:Key="Pf.WarnSoft" Color="#1FF5A524" />
           <SolidColorBrush x:Key="Pf.Danger" Color="#F2555A" />
+          <SolidColorBrush x:Key="Pf.DangerSoft" Color="#24F2555A" />
+          <SolidColorBrush x:Key="Pf.Toast" Color="#232A3A" />
+          <SolidColorBrush x:Key="Pf.Hover" Color="#14FFFFFF" />
+          <SolidColorBrush x:Key="Pf.Stage" Color="#0D1118" />
+          <SolidColorBrush x:Key="Pf.Curtain" Color="#E0171C27" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
           <SolidColorBrush x:Key="Pf.Window" Color="#EEF1F6" />
@@ -38,7 +44,13 @@
           <SolidColorBrush x:Key="Pf.Live" Color="#16A34A" />
           <SolidColorBrush x:Key="Pf.LiveSoft" Color="#1A16A34A" />
           <SolidColorBrush x:Key="Pf.Warn" Color="#C27803" />
+          <SolidColorBrush x:Key="Pf.WarnSoft" Color="#1FC27803" />
           <SolidColorBrush x:Key="Pf.Danger" Color="#D92D33" />
+          <SolidColorBrush x:Key="Pf.DangerSoft" Color="#1AD92D33" />
+          <SolidColorBrush x:Key="Pf.Toast" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="Pf.Hover" Color="#0F000000" />
+          <SolidColorBrush x:Key="Pf.Stage" Color="#E6EAF1" />
+          <SolidColorBrush x:Key="Pf.Curtain" Color="#E6FFFFFF" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>

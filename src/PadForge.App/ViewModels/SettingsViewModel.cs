@@ -78,7 +78,41 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty] private bool _startMinimized;
     [ObservableProperty] private bool _closeToTray;
     [ObservableProperty] private bool _autoStart;
-    [ObservableProperty] private string? _message;
+    /// <summary>Setting a non-null value pops up an error toast.</summary>
+    public string? Message
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value is not null) Toasts.Error(value, L.T("Налаштування"));
+        }
+    }
+
+    public string Version =>
+        typeof(SettingsViewModel).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "";
+
+    public IReadOnlyList<ChoiceOption> PollingOptions => field ??= PollingRates
+        .Select(hz => new ChoiceOption(hz.ToString(), L.F("{0} Гц", hz)) { IsSelected = hz == PollingRateHz }).ToList();
+
+    public IReadOnlyList<ChoiceOption> LanguageOptions => field ??= L.Languages
+        .Select(l => new ChoiceOption(l.Code, l.Name) { IsSelected = l.Code == L.Language }).ToList();
+
+    [RelayCommand]
+    private void SetPolling(ChoiceOption option)
+    {
+        foreach (var o in PollingOptions) o.IsSelected = o == option;
+        PollingRateHz = int.Parse(option.Code);
+    }
+
+    [RelayCommand]
+    private void SetLanguage(ChoiceOption option)
+    {
+        if (option.Code == L.Language) return;
+        foreach (var o in LanguageOptions) o.IsSelected = o == option;
+        // Let the selection animate before the window is rebuilt in the new language.
+        Avalonia.Threading.DispatcherTimer.RunOnce(() => App.Current?.ChangeLanguage(option.Code), TimeSpan.FromMilliseconds(180));
+    }
 
     partial void OnPollingRateHzChanged(int value)
     {
@@ -87,6 +121,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         {
             _services.Host.SetPollingRate(value);
             Message = null;
+            Toasts.Success(L.F("Частота опитування: {0} Гц", value));
         }
         catch (InvalidOperationException ex)
         {
@@ -143,11 +178,23 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
 }
 
+/// <summary>One segment of a segmented control.</summary>
+public sealed partial class ChoiceOption(string code, string label) : ObservableObject
+{
+    public string Code { get; } = code;
+    public string Label { get; } = label;
+
+    [ObservableProperty] private bool _isSelected;
+}
+
 public sealed partial class ThemeOption(string code, string name, Avalonia.Media.Geometry? icon) : ObservableObject
 {
     public string Code { get; } = code;
     public string Name { get; } = name;
     public Avalonia.Media.Geometry? Icon { get; } = icon;
+    public bool IsDarkPreview => Code == "dark";
+    public bool IsLightPreview => Code == "light";
+    public bool IsSystemPreview => Code == "system";
 
     [ObservableProperty] private bool _isSelected;
 }

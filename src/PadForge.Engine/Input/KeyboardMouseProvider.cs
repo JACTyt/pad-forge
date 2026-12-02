@@ -13,6 +13,9 @@ namespace PadForge.Engine.Input;
 /// </summary>
 public sealed partial class KeyboardMouseProvider(string layoutPath) : IInputProvider
 {
+    private readonly string _defaultLayoutPath = layoutPath;
+    private volatile string _activeLayoutPath = layoutPath;
+
     public const string DeviceId = "kbm:0";
 
     /// <summary>Fixed, non-configurable panic combo: Ctrl+Alt+Shift+Backspace.</summary>
@@ -28,14 +31,25 @@ public sealed partial class KeyboardMouseProvider(string layoutPath) : IInputPro
 
     public string Api => "kbm";
 
-    public string LayoutPath => layoutPath;
+    /// <summary>The default keyboard profile (<c>keyboard-mouse.json</c>).</summary>
+    public string LayoutPath => _defaultLayoutPath;
+
+    /// <summary>
+    /// Keyboard profile in use; set by the host from the keyboard's assignment. An open device switches to it
+    /// within a second, without re-plugging the virtual pad.
+    /// </summary>
+    public string ActiveLayoutPath
+    {
+        get => _activeLayoutPath;
+        set => _activeLayoutPath = value;
+    }
 
     private static readonly InputDeviceInfo Info =
         new(DeviceId, "Keyboard + mouse", "kbm", null, null, FeedbackCapabilities.None);
 
     public IReadOnlyList<InputDeviceInfo> Enumerate() => [Info];
 
-    public IInputDevice? Open(string id) => id == DeviceId ? new KeyboardMouseDevice(layoutPath) : null;
+    public IInputDevice? Open(string id) => id == DeviceId ? new KeyboardMouseDevice(() => _activeLayoutPath) : null;
 
     public void Dispose()
     {
@@ -46,7 +60,8 @@ public sealed partial class KeyboardMouseProvider(string layoutPath) : IInputPro
         private static readonly TimeSpan ReloadCheck = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan WheelPulse = TimeSpan.FromMilliseconds(60);
 
-        private readonly string _path;
+        private readonly Func<string> _currentPath;
+        private string _path;
         private readonly Func<int, bool> _isDown;
         private KeyboardMouseMapper _mapper;
         private MouseStickFilter _filter;
@@ -60,9 +75,10 @@ public sealed partial class KeyboardMouseProvider(string layoutPath) : IInputPro
         private bool _panicWasDown;
         private bool _disposed;
 
-        public KeyboardMouseDevice(string path)
+        public KeyboardMouseDevice(Func<string> currentPath)
         {
-            _path = path;
+            _currentPath = currentPath;
+            _path = currentPath();
             _isDown = IsDown;
             (_mapper, _filter, _layoutStamp) = LoadLayout();
             _lastReloadCheck = _lastRead = Stopwatch.GetTimestamp();
@@ -84,8 +100,13 @@ public sealed partial class KeyboardMouseProvider(string layoutPath) : IInputPro
             if (Stopwatch.GetElapsedTime(_lastReloadCheck, now) >= ReloadCheck)
             {
                 _lastReloadCheck = now;
-                var stamp = File.Exists(_path) ? File.GetLastWriteTimeUtc(_path) : DateTime.MinValue;
-                if (stamp != _layoutStamp) (_mapper, _filter, _layoutStamp) = LoadLayout();
+                var path = _currentPath();
+                var stamp = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+                if (path != _path || stamp != _layoutStamp)
+                {
+                    _path = path;
+                    (_mapper, _filter, _layoutStamp) = LoadLayout();
+                }
             }
 
             var elapsedMs = Stopwatch.GetElapsedTime(_lastRead, now).TotalMilliseconds;

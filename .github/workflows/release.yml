@@ -1,30 +1,82 @@
 name: Release
 
-# Push a tag like v0.2.0 (or v0.2.0-beta.1 for a pre-release) to publish a GitHub Release.
+# Every push to main publishes a GitHub Release with the next patch version (v0.1.0, v0.1.1, …).
+# Manual run (Actions → Release → Run workflow): choose patch/minor/major, an explicit version, or a pre-release.
+# Pushing a tag vX.Y.Z by hand still works and releases exactly that version.
+# Skip a release for one push: put [skip release] in the commit message.
 on:
   push:
+    branches: [main]
     tags: ['v*']
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump (ignored when "version" is set)'
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      version:
+        description: 'Explicit version, e.g. 1.0.0 or 1.0.0-rc.1 (optional)'
+        type: string
+        required: false
+      prerelease:
+        description: 'Pre-release (adds -pre.<run number>, marked as pre-release)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+# One release at a time, so two quick pushes never compute the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
+    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags are needed to compute the next version
 
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
-      - name: Version from tag
+      - name: Version
         id: version
         shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_BUMP: ${{ inputs.bump }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          $v = '${{ github.ref_name }}'.TrimStart('v')
+          $existing = @(git tag --list 'v*')
+          if ($env:REF_TYPE -eq 'tag') {
+            # Tag pushed by hand: it already exists, release exactly that version.
+            $v = $env:REF_NAME.TrimStart('v')
+            $create = $false
+          } else {
+            $bump = if ($env:INPUT_BUMP) { $env:INPUT_BUMP } else { 'patch' }
+            $params = @{ Bump = $bump; BuildNumber = [int]'${{ github.run_number }}'; Tags = $existing }
+            if ($env:INPUT_VERSION) { $params.Version = $env:INPUT_VERSION }
+            if ($env:INPUT_PRERELEASE -eq 'true') { $params.PreRelease = $true }
+            $v = ./build/next-version.ps1 @params
+            $create = $true
+          }
+          "Releasing $v"
           "version=$v" >> $env:GITHUB_OUTPUT
+          "tag=v$v" >> $env:GITHUB_OUTPUT
           "prerelease=$($v.Contains('-'))".ToLower() >> $env:GITHUB_OUTPUT
+          "create_tag=$create".ToLower() >> $env:GITHUB_OUTPUT
 
       - name: Test
         run: dotnet test PadForge.slnx -c Release
@@ -44,12 +96,27 @@ jobs:
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Set-Content artifacts/SHA256SUMS.txt -Encoding ascii
 
+      # Also kept as a workflow artifact (handy when the release is deleted or for quick downloads from the run page).
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: PadForge-${{ steps.version.outputs.version }}-win-x64
+          path: |
+            artifacts/*.zip
+            artifacts/*-setup-*.exe
+            artifacts/SHA256SUMS.txt
+          retention-days: 30
+
       - name: Publish GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $tag = '${{ steps.version.outputs.tag }}'
           $flags = @('--generate-notes', '--title', 'PadForge ${{ steps.version.outputs.version }}')
-          if ('${{ steps.version.outputs.prerelease }}' -eq 'true') { $flags += '--prerelease' }
+          if ('${{ steps.version.outputs.prerelease }}' -eq 'true') { $flags += '--prerelease' } else { $flags += '--latest' }
+          # New version: gh creates the tag on the commit that was just built and tested.
+          if ('${{ steps.version.outputs.create_tag }}' -eq 'true') { $flags += @('--target', '${{ github.sha }}') }
           $assets = @(Get-ChildItem artifacts -File | Where-Object { $_.Extension -in '.zip', '.exe' } | ForEach-Object FullName)
-          gh release create '${{ github.ref_name }}' @assets artifacts/SHA256SUMS.txt @flags
+          gh release create $tag @assets artifacts/SHA256SUMS.txt @flags
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed ($LASTEXITCODE)" }
