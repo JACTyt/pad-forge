@@ -20,6 +20,14 @@ public sealed class EmulationEngine : IDisposable
 
     private readonly DeviceHider? _hider;
 
+    /// <summary>
+    /// Held by the one engine that owns device hiding (the app or the agent). Others — e.g. the CLI started while the
+    /// app runs — must not touch HidHide, or their start-up recovery / shutdown would unhide the owner's devices.
+    /// A semaphore (no thread affinity); Windows frees it when the owner process dies, so recovery still runs.
+    /// </summary>
+    private readonly Semaphore? _hidingOwner;
+    private const string HidingOwnerName = @"Local\PadForge.HidingOwner";
+
     public EmulationEngine(InputRegistry inputs, IEnumerable<IOutputBackend> backends, int pollingRateHz = 1000,
         DeviceHider? hider = null)
     {
@@ -27,9 +35,18 @@ public sealed class EmulationEngine : IDisposable
         _backends = backends.ToArray();
         _hider = hider;
         PollingRateHz = pollingRateHz;
-        // Crash recovery: revert hiding left over from a previous run.
+        if (hider is not null)
+        {
+            var owner = new Semaphore(1, 1, HidingOwnerName);
+            if (owner.WaitOne(0)) _hidingOwner = owner;
+            else owner.Dispose();
+        }
+        // Crash recovery: revert hiding left over from a previous run (only when no live owner exists).
         TryHider(h => h.RestoreAll(), out _);
     }
+
+    /// <summary>False while another PadForge process owns device hiding.</summary>
+    public bool OwnsHiding => _hidingOwner is not null;
 
     public DeviceHider? Hider => _hider;
 
@@ -39,6 +56,11 @@ public sealed class EmulationEngine : IDisposable
         if (_hider is null)
         {
             error = "Device hiding is not configured.";
+            return false;
+        }
+        if (_hidingOwner is null)
+        {
+            error = "Another PadForge instance manages device hiding.";
             return false;
         }
         try
@@ -108,8 +130,19 @@ public sealed class EmulationEngine : IDisposable
             session.HideWarning = $"{info.Api} device cannot be hidden yet.";
             return;
         }
-        if (TryHider(h => h.Hide(instanceId), out var error)) session.HiddenInstanceId = instanceId;
-        else session.HideWarning = error;
+        // The whole controller: its XInput node and every HID node, so no API still shows the original.
+        var ids = Hiding.PnpTree.HideSet(instanceId);
+        if (TryHider(h =>
+            {
+                foreach (var id in ids) h.Hide(id);
+            }, out var error))
+        {
+            session.HiddenInstanceIds = ids;
+        }
+        else
+        {
+            session.HideWarning = error;
+        }
     }
 
     public void StopSession(EmulationSession session)
@@ -119,7 +152,8 @@ public sealed class EmulationEngine : IDisposable
             _sessions = _sessions.Where(s => s != session).ToArray();
             session.Dispose();
         }
-        if (session.HiddenInstanceId is { } id && _sessions.All(s => s.HiddenInstanceId != id))
+        var stillHidden = _sessions.SelectMany(s => s.HiddenInstanceIds).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in session.HiddenInstanceIds.Where(i => !stillHidden.Contains(i)))
             TryHider(h => h.Unhide(id), out _);
     }
 
@@ -129,7 +163,7 @@ public sealed class EmulationEngine : IDisposable
         var ok = TryHider(h => h.RestoreAll(), out error);
         if (ok)
         {
-            foreach (var s in _sessions) s.HiddenInstanceId = null;
+            foreach (var s in _sessions) s.HiddenInstanceIds = [];
         }
         return ok;
     }
@@ -208,6 +242,11 @@ public sealed class EmulationEngine : IDisposable
             _sessions = [];
         }
         TryHider(h => h.RestoreAll(), out _);
+        if (_hidingOwner is not null)
+        {
+            _hidingOwner.Release();
+            _hidingOwner.Dispose();
+        }
         foreach (var b in _backends) b.Dispose();
         _inputs.Dispose();
     }

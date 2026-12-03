@@ -144,7 +144,8 @@ public static partial class Strings
         ["у розробці"] = "in development",
         ["Клавіатура й миша"] = "Keyboard + mouse",
         ["Клавіші → кнопки, миша → стік · аварійне вимкнення: {0}"] = "Keys → buttons, mouse → stick · emergency off: {0}",
-        ["Гра бачитиме лише віртуальний контролер."] = "The game will only see the virtual controller.",
+        ["Гра бачитиме лише віртуальний контролер. Steam і програми, запущені раніше, — перезапустіть."] =
+            "Games will only see the virtual controller. Restart Steam and anything started earlier.",
         ["Клавіатура й миша не приховуються: гра отримує і їх, і віртуальний геймпад."] =
             "Keyboard and mouse are not hidden: the game receives both them and the virtual gamepad.",
         ["Приховування XInput-пристроїв ще не підтримується — для цього емулюйте DirectInput-вхід цього контролера."] =
@@ -218,7 +219,8 @@ public static partial class Strings
 
         // Redesign: device tiles & device page
         ["Клавіатура й миша не приховуються."] = "Keyboard and mouse are not hidden.",
-        ["Для XInput недоступно — використайте DirectInput-вхід."] = "Not available for XInput — use the DirectInput entry.",
+        ["Кілька однакових XInput-падів — не можна визначити, який ховати. Використайте DirectInput-вхід."] =
+            "Several identical XInput pads — cannot tell which one to hide. Use the DirectInput input.",
         ["Потрібен HidHide."] = "Requires HidHide.",
         ["Для віртуального DualSense потрібен VIIPER — див. «Драйвери»."] = "A virtual DualSense requires VIIPER — see \"Drivers\".",
         ["Цей тип ще в розробці — див. «Довідка»."] = "This type is still in development — see \"Help\".",
@@ -312,6 +314,19 @@ public static partial class Strings
         ["Фізичний контролер"] = "Physical controller",
         ["Джерело (фізичний контрол)"] = "Source (physical control)",
         ["Навчити (натисни на контролері)"] = "Learn (press on the controller)",
+        ["Перемапувати все"] = "Remap everything",
+        ["Покроково: PadForge підсвічує кожен контрол на схемі, а ви натискаєте його на фізичному контролері."] =
+            "Step by step: PadForge highlights each control on the diagram and you press it on the physical controller.",
+        ["Пропустити"] = "Skip",
+        ["Стоп"] = "Stop",
+        ["Перемапування зупинено: {0} з {1}. Не забудьте зберегти профіль."] =
+            "Remap stopped at {0} of {1}. Remember to save the profile.",
+        ["Перемапування завершено. Перевірте схему і збережіть профіль."] =
+            "Remap finished. Check the diagram and save the profile.",
+        ["{0}/{1} «{2}»: {3}"] = "{0}/{1} “{2}”: {3}",
+        ["відхиліть стік вправо"] = "push the stick right",
+        ["відхиліть стік вгору"] = "push the stick up",
+        ["натисніть на контролері"] = "press it on the controller",
         ["Поріг"] = "Threshold",
         ["Аналог → кнопка: поріг натискання (0 = типово 0.5). Аналог → аналог: значення нижче порогу обнуляються."] =
             "Analog → button: press threshold (0 = default 0.5). Analog → analog: values below the threshold are zeroed.",

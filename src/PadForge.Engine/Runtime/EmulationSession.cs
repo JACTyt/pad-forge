@@ -62,8 +62,11 @@ public sealed class EmulationSession : IDisposable
 
     public string SourceId { get; }
 
-    /// <summary>Instance id hidden via HidHide for this session, if any.</summary>
-    public string? HiddenInstanceId { get; internal set; }
+    /// <summary>Device nodes hidden via HidHide for this session (the opened node first); empty if none.</summary>
+    public IReadOnlyList<string> HiddenInstanceIds { get; internal set; } = [];
+
+    /// <summary>The opened device's hidden node, if hidden.</summary>
+    public string? HiddenInstanceId => HiddenInstanceIds.Count > 0 ? HiddenInstanceIds[0] : null;
 
     /// <summary>Why <c>hideSource</c> could not be honored, if it couldn't.</summary>
     public string? HideWarning { get; internal set; }

@@ -194,9 +194,10 @@ public sealed partial class DeviceDetailViewModel : ObservableObject, IDisposabl
     public Geometry? Icon => Icons.Get(IsKeyboardMouse ? "KeyboardOutline" : "GamepadVariantOutline");
     public bool CanHide => Device.CanHide;
 
-    public string HideHint => Device.CanHide ? L.T("Гра бачитиме лише віртуальний контролер.")
+    public string HideHint => Device.CanHide
+        ? L.T("Гра бачитиме лише віртуальний контролер. Steam і програми, запущені раніше, — перезапустіть.")
         : IsKeyboardMouse ? L.T("Клавіатура й миша не приховуються.")
-        : Device.Api == "xinput" ? L.T("Для XInput недоступно — використайте DirectInput-вхід.")
+        : Device.Api == "xinput" ? L.T("Кілька однакових XInput-падів — не можна визначити, який ховати. Використайте DirectInput-вхід.")
         : L.T("Потрібен HidHide.");
 
     public string EmergencyCombo => Engine.Input.KeyboardMouseProvider.EmergencyCombo;

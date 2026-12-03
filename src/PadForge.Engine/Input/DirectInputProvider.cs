@@ -32,9 +32,10 @@ internal readonly record struct DiAxisValues(int X, int Y, int Z, int Rx, int Ry
 /// <item>Rx + Ry without Rz (Xbox-compatible pads over DirectInput): Rx/Ry → right stick, and Z carries both
 /// triggers on one axis (LT above centre, RT below).</item>
 /// </list>
-/// Missing axes read as centred (0), never as fully deflected. Sliders → Aux2/Aux3, POV0 → D-pad,
-/// buttons 0..31 → button0..button31 (Xbox DInput order: A, B, X, Y, LB, RB, Back, Start, LS, RS).
-/// Remap anything device-specific in the profile.
+/// Missing axes read as centred (0), never as fully deflected. Sliders → Aux2/Aux3, POV0 → D-pad.
+/// Buttons: raw 0..10 → button0..button10 (Xbox DInput order: A, B, X, Y, LB, RB, Back, Start, LS, RS) and
+/// raw 11+ → button21+, so extra buttons never land on the D-pad / touchpad / paddle bits.
+/// Device-specific orders are remapped in the profile.
 /// </summary>
 public sealed class DirectInputProvider : IInputProvider
 {
@@ -74,7 +75,12 @@ public sealed class DirectInputProvider : IInputProvider
         try
         {
             device.SetDataFormat<RawJoystickState>().CheckError();
-            device.SetCooperativeLevel(IntPtr.Zero, CooperativeLevel.Background | CooperativeLevel.NonExclusive);
+            // Force feedback needs exclusive access (other apps can still read the device non-exclusively).
+            var exclusive = HasForceFeedback(device)
+                            && DiFocusWindow.Get() is var hwnd && hwnd != IntPtr.Zero
+                            && device.SetCooperativeLevel(hwnd, CooperativeLevel.Background | CooperativeLevel.Exclusive).Success;
+            if (!exclusive)
+                device.SetCooperativeLevel(IntPtr.Zero, CooperativeLevel.Background | CooperativeLevel.NonExclusive);
             try
             {
                 device.Properties.Range = new InputRange(0, 65535);
@@ -84,7 +90,10 @@ public sealed class DirectInputProvider : IInputProvider
                 // Some drivers reject range changes; Norm() then assumes the default 0..65535.
             }
             device.Acquire().CheckError();
-            return new DirectInputDevice(Describe(instance, device), device, PresentAxes(device));
+            var rumble = exclusive ? DiRumble.TryCreate(device) : null;
+            var info = Describe(instance, device);
+            if (rumble is not null) info = info with { Feedback = DiRumble.Capabilities };
+            return new DirectInputDevice(info, device, PresentAxes(device), rumble);
         }
         catch (SharpGenException)
         {
@@ -120,6 +129,18 @@ public sealed class DirectInputProvider : IInputProvider
         var isHid = b[10] == 'P' && b[11] == 'I' && b[12] == 'D' && b[13] == 'V' && b[14] == 'I' && b[15] == 'D';
         if (!isHid) return (null, null);
         return ((ushort)(b[0] | b[1] << 8), (ushort)(b[2] | b[3] << 8));
+    }
+
+    private static bool HasForceFeedback(IDirectInputDevice8 device)
+    {
+        try
+        {
+            return (device.Capabilities.Flags & DeviceFlags.ForceFeedback) != 0;
+        }
+        catch (SharpGenException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Which absolute axes the device reports; all of them if the driver will not say.</summary>
@@ -183,9 +204,34 @@ public sealed class DirectInputProvider : IInputProvider
     /// <summary>Default DirectInput axis range 0..65535 → −1..1; a missing axis is centred.</summary>
     private static float Axis(DiAxes present, DiAxes axis, int raw) => (present & axis) != 0 ? raw / 32767.5f - 1f : 0f;
 
+    /// <summary>First pad bit for raw buttons beyond the Xbox set (21..31, see <see cref="PadButton"/>).</summary>
+    private const int ExtraButtonBit = 21;
+    private const int RawXboxButtons = 11;
+
+    /// <summary>Pad bit of a raw DirectInput button: 0..10 as is, 11+ → 21+; −1 if it does not fit.</summary>
+    internal static int ButtonBit(int raw)
+    {
+        var bit = raw < RawXboxButtons ? raw : ExtraButtonBit + (raw - RawXboxButtons);
+        return bit < PadState.ButtonCount ? bit : -1;
+    }
+
+    /// <summary>Raw DirectInput buttons → pad button bits (see <see cref="ButtonBit"/>).</summary>
+    internal static void MapButtons(ref PadState state, ReadOnlySpan<bool> raw)
+    {
+        uint mask = 0;
+        for (var i = 0; i < raw.Length; i++)
+        {
+            var bit = ButtonBit(i);
+            if (bit < 0) break;
+            if (raw[i]) mask |= 1u << bit;
+        }
+        state.Buttons = mask;
+    }
+
     public void Dispose() => _dinput.Dispose();
 
-    private sealed class DirectInputDevice(InputDeviceInfo info, IDirectInputDevice8 device, DiAxes axes) : IInputDevice
+    private sealed class DirectInputDevice(InputDeviceInfo info, IDirectInputDevice8 device, DiAxes axes, DiRumble? rumble)
+        : IInputDevice
     {
         private JoystickState _js = new();
 
@@ -199,13 +245,7 @@ public sealed class DirectInputProvider : IInputProvider
             MapAxes(ref state, axes,
                 new DiAxisValues(js.X, js.Y, js.Z, js.RotationX, js.RotationY, js.RotationZ, js.Sliders[0], js.Sliders[1]));
 
-            var buttons = js.Buttons;
-            uint mask = 0;
-            for (var i = 0; i < PadState.ButtonCount && i < buttons.Length; i++)
-            {
-                if (buttons[i]) mask |= 1u << i;
-            }
-            state.Buttons = mask;
+            MapButtons(ref state, js.Buttons);
 
             var pov = js.PointOfViewControllers[0];
             if (pov is >= 0 and < 36000)
@@ -243,13 +283,12 @@ public sealed class DirectInputProvider : IInputProvider
             return false;
         }
 
-        public void SetFeedback(in FeedbackCommand command)
-        {
-            // DirectInput force feedback (constant/periodic effects) is not implemented yet: Info.Feedback = None.
-        }
+        /// <summary>Rumble through DirectInput force feedback when the device has actuators; otherwise ignored.</summary>
+        public void SetFeedback(in FeedbackCommand command) => rumble?.Set(command);
 
         public void Dispose()
         {
+            rumble?.Dispose();
             try
             {
                 device.Unacquire();

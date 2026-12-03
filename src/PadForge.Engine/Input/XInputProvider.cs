@@ -122,8 +122,10 @@ public sealed class XInputProvider : IInputProvider
         {
             // Older xinput1_4 without ordinal 108: VID/PID stay unknown.
         }
+        // The physical XUSB device behind the slot, for hiding (null if ambiguous: several identical pads).
+        var instanceId = vid is { } v && pid is { } p ? Hiding.PnpTree.XusbInstanceFor(v, p) : null;
         return new InputDeviceInfo(IdFor(slot), $"XInput Controller #{slot + 1}", "xinput", vid, pid,
-            FeedbackCapabilities.Gamepad);
+            FeedbackCapabilities.Gamepad, instanceId);
     }
 
     public void Dispose()

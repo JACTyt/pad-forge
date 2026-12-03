@@ -33,7 +33,11 @@ public sealed class HelpViewModel : PageViewModel
         new("AutoFix", "Автоперемикання",
             "У маппінгу профілю, вкладка «Автоперемикання», додайте .exe гри — профіль вмикатиметься сам, коли гра активна."),
         new("AlertCircleOutline", "Контролер видно двічі?",
-            "Windows показує деякі пади і через XInput, і через DirectInput — PadForge об’єднує їх в один рядок. На вкладці «Емуляція» → «Вхід»: XInput — простіше й з вібрацією; DirectInput — якщо треба ховати оригінал."),
+            "Windows показує деякі пади і через XInput, і через DirectInput — PadForge об’єднує їх в один рядок. На вкладці «Емуляція» → «Вхід»: XInput — аналогові тригери й вібрація (рекомендовано); DirectInput — для падів без XInput."),
+        new("EyeOffOutline", "Гра бачить два контролери?",
+            "Увімкніть «Приховати оригінал» (потрібен HidHide) — PadForge сховає фізичний пад і для XInput, і для DirectInput. " +
+            "Порядок: спершу PadForge з приховуванням, потім Steam і гра. Якщо Steam уже був запущений — повністю вийдіть зі Steam (Steam → Вихід) " +
+            "і запустіть знову, або перепідключіть геймпад."),
         new("KeyboardOutline", "Клавіатура й миша",
             "Рядок «Клавіатура й миша» → вкладка «Клавіші». WASD — стік, миша — правий стік. Свої профілі, окремі від геймпадних. F8 — пауза, Ctrl+Alt+Shift+Backspace — аварійне вимкнення."),
         new("GamepadSquareOutline", "PS5, Switch 2 і Xbox Series",
@@ -59,7 +63,11 @@ public sealed class HelpViewModel : PageViewModel
         new("AutoFix", "Auto-switch",
             "In a profile's mapping, \"Auto-switch\" tab, add the game's .exe — the profile turns on by itself while the game is active."),
         new("AlertCircleOutline", "Controller listed twice?",
-            "Windows exposes some pads via both XInput and DirectInput — PadForge merges them into one row. On \"Emulation\" → \"Input\": XInput is simpler and has rumble; DirectInput if you need to hide the original."),
+            "Windows exposes some pads via both XInput and DirectInput — PadForge merges them into one row. On \"Emulation\" → \"Input\": XInput has analog triggers and rumble (recommended); DirectInput is for pads without XInput."),
+        new("EyeOffOutline", "Game sees two controllers?",
+            "Turn on \"Hide the original\" (needs HidHide) — PadForge hides the physical pad from both XInput and DirectInput. " +
+            "Order: PadForge with hiding first, then Steam and the game. If Steam was already running, fully quit it (Steam → Exit) " +
+            "and start it again, or re-plug the controller."),
         new("KeyboardOutline", "Keyboard and mouse",
             "\"Keyboard + mouse\" row → \"Keys\" tab. WASD — stick, mouse — right stick. Its own profiles, separate from gamepad ones. F8 — pause, Ctrl+Alt+Shift+Backspace — emergency off."),
         new("GamepadSquareOutline", "PS5, Switch 2 and Xbox Series",

@@ -220,6 +220,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasSelection))] private BindingItemViewModel? _selected;
     [ObservableProperty] private DeviceOption? _selectedDevice;
     [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(LearnCommand))] private bool _isLearning;
+    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(LearnCommand))] private bool _isLearningAll;
     [ObservableProperty] private string _learnStatus = L.T("Оберіть контрол на схемі, натисніть «Навчити» і натисніть кнопку або відхиліть стік на фізичному контролері.");
     [ObservableProperty] private double _leftTriggerDeadzone;
     [ObservableProperty] private double _rightTriggerDeadzone;
@@ -271,6 +272,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         Selected = item;
         item.IsSelected = true;
         IsLearning = false;
+        if (IsLearningAll) StopLearnAll();
     }
 
     [RelayCommand]
@@ -315,7 +317,103 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
         LearnStatus = L.F("«{0}»: натисніть кнопку або відхиліть стік на фізичному контролері… (10 с)", Selected.Label);
     }
 
-    private bool CanLearn() => !IsLearning;
+    private bool CanLearn() => !IsLearning && !IsLearningAll;
+
+    // ---------- remap everything, step by step ----------
+
+    private readonly List<BindingItemViewModel> _learnAllQueue = [];
+    private int _learnAllIndex;
+    private PadState _restState;
+    private bool _awaitingRelease;
+
+    [RelayCommand]
+    private void LearnAll()
+    {
+        if (!_hasLive)
+        {
+            LearnStatus = L.T("Немає фізичного пристрою для навчання.");
+            return;
+        }
+        _learnAllQueue.Clear();
+        _learnAllQueue.AddRange(Buttons); // buttons, then triggers (same list)
+        _learnAllQueue.AddRange(Analogs); // stick axes last
+        _restState = _live;
+        _learnAllIndex = -1;
+        IsLearning = false;
+        IsLearningAll = true;
+        NextLearnStep();
+    }
+
+    [RelayCommand]
+    private void SkipLearnStep()
+    {
+        if (IsLearningAll) NextLearnStep();
+    }
+
+    [RelayCommand]
+    private void StopLearnAll()
+    {
+        if (!IsLearningAll) return;
+        IsLearningAll = false;
+        LearnStatus = L.F("Перемапування зупинено: {0} з {1}. Не забудьте зберегти профіль.",
+            Math.Max(0, _learnAllIndex), _learnAllQueue.Count);
+    }
+
+    private void NextLearnStep()
+    {
+        _learnAllIndex++;
+        if (Selected is not null) Selected.IsSelected = false;
+        if (_learnAllIndex >= _learnAllQueue.Count)
+        {
+            IsLearningAll = false;
+            Selected = null;
+            LearnStatus = L.T("Перемапування завершено. Перевірте схему і збережіть профіль.");
+            return;
+        }
+        var item = _learnAllQueue[_learnAllIndex];
+        Selected = item;
+        item.IsSelected = true;
+        _awaitingRelease = true; // wait for the previous control to return to rest before listening
+        LearnStatus = L.F("{0}/{1} «{2}»: {3}", _learnAllIndex + 1, _learnAllQueue.Count, item.Label, LearnHint(item.Target));
+    }
+
+    private static string LearnHint(ControlRef target) => target.Kind switch
+    {
+        ControlKind.Axis when target.Index is (byte)PadAxis.LeftX or (byte)PadAxis.RightX => L.T("відхиліть стік вправо"),
+        ControlKind.Axis => L.T("відхиліть стік вгору"),
+        _ => L.T("натисніть на контролері"),
+    };
+
+    /// <summary>True when every control is back where it was when the remap started.</summary>
+    private static bool IsAtRest(in PadState s, in PadState rest)
+    {
+        if (s.Buttons != rest.Buttons) return false;
+        if (Math.Abs(s.LeftTrigger - rest.LeftTrigger) > 0.3f || Math.Abs(s.RightTrigger - rest.RightTrigger) > 0.3f) return false;
+        for (var i = 0; i < PadState.AxisCount; i++)
+        {
+            if (Math.Abs(s.Axes[i] - rest.Axes[i]) > 0.3f) return false;
+        }
+        return true;
+    }
+
+    private void LearnAllTick()
+    {
+        if (Selected is not { } item) return;
+        if (_awaitingRelease)
+        {
+            if (!IsAtRest(_live, _restState)) return;
+            _awaitingRelease = false;
+            _learnBaseline = _live;
+            return;
+        }
+        if (LearnDetector.Detect(_learnBaseline, _live, item.Target) is not { } detected) return;
+
+        item.Source = SourceOptions.First(o => o.Control == detected);
+        item.Threshold = null;
+        // Full axis: the user pushed right / up, so a negative move means the axis is reversed.
+        item.Invert = detected.IsSigned && _live.Axes[detected.Index] - _learnBaseline.Axes[detected.Index] < 0;
+        NextLearnStep();
+    }
 
     private void Tick()
     {
@@ -335,6 +433,7 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
             if (_hasLive) LearnStatus = L.T("Пристрій відключено.");
             _hasLive = false;
             IsLearning = false;
+            IsLearningAll = false;
             return;
         }
         _live = state.ToPadState();
@@ -350,6 +449,11 @@ public sealed partial class ProfileEditorViewModel : ObservableObject, IDisposab
             b.IsActive = src.Kind != ControlKind.None && Math.Abs(src.Read(_live)) >= 0.5f;
         }
 
+        if (IsLearningAll)
+        {
+            LearnAllTick();
+            return;
+        }
         if (!IsLearning || Selected is null) return;
         if (Stopwatch.GetElapsedTime(_learnStarted) > TimeSpan.FromSeconds(10))
         {

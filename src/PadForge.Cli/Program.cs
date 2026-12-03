@@ -24,6 +24,10 @@ try
         "profiles" => Profiles(),
         "restore-hidden" => RestoreHidden(),
         "devtree" when args.Length >= 2 => DevTree(args[1]),
+        "probe" when args.Length >= 2 => Probe(args[1..]),
+        "rumble" when args.Length >= 4 => Rumble(args[1], args[2], args[3]),
+        "ffbdiag" when args.Length >= 2 && ResolveDevice(args[1]) is var ffbId && ffbId.StartsWith("dinput:")
+            => PadForge.Cli.Probe.FfbDiag(Guid.Parse(ffbId.AsSpan(7))),
         _ => Usage(),
     };
 }
@@ -50,6 +54,8 @@ int Usage()
               --profile <file.json>                       mapping profile
               --hz <60..1000>                             polling rate (default 1000)
               --hide                                      hide the physical device from games (HidHide)
+          padforge-cli probe <device> [seconds] [--analog] log raw input events line by line (DInput: raw indices)
+          padforge-cli rumble <device> <low> <high>       test motors (0..1): left, right, then both
           padforge-cli profiles                           list profiles in the data folder
           padforge-cli restore-hidden                     unhide every device PadForge has hidden
 
@@ -186,10 +192,37 @@ int Run(string deviceArg, string[] options)
     return 0;
 }
 
+int Probe(string[] a)
+{
+    PadForge.Cli.Probe.Analog = a.Contains("--analog");
+    var rest = a.Where(x => x != "--analog").ToArray();
+    var seconds = rest.Length >= 2 ? int.Parse(rest[1], CultureInfo.InvariantCulture) : 60;
+    return PadForge.Cli.Probe.Run(inputs, ResolveDevice(rest[0]), TimeSpan.FromSeconds(seconds), HookCtrlC().Token);
+}
+
+int Rumble(string deviceArg, string low, string high)
+{
+    var id = ResolveDevice(deviceArg);
+    using var device = inputs.Open(id) ?? throw new InvalidOperationException($"Device '{id}' is not connected.");
+    Console.WriteLine($"{device.Info.Name}: feedback {device.Info.Feedback}");
+    float L = float.Parse(low, CultureInfo.InvariantCulture), H = float.Parse(high, CultureInfo.InvariantCulture);
+    foreach (var (l, h, label) in new[] { (L, 0f, "low (left)"), (0f, H, "high (right)"), (L, H, "both") })
+    {
+        Console.WriteLine($"  {label}: {l:F2} / {h:F2} for 1.5 s");
+        device.SetFeedback(new PadForge.Core.Feedback.FeedbackCommand(l, h));
+        Thread.Sleep(1500);
+        device.SetFeedback(PadForge.Core.Feedback.FeedbackCommand.Off);
+        Thread.Sleep(700);
+    }
+    return 0;
+}
+
 int DevTree(string instanceId)
 {
     foreach (var line in PadForge.Engine.Input.VirtualDeviceFilter.Describe(instanceId)) Console.WriteLine(line);
     Console.WriteLine($"virtual: {PadForge.Engine.Input.VirtualDeviceFilter.IsVirtual(instanceId)}");
+    Console.WriteLine("hide set:");
+    foreach (var id in PadForge.Engine.Hiding.PnpTree.HideSet(instanceId)) Console.WriteLine($"  {id}");
     return 0;
 }
 

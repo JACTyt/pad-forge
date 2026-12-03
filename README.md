@@ -40,7 +40,9 @@ them.
 | Desktop app (Avalonia): master-detail controller pages, live test view, toasts, light/dark theme, UA/EN | ✅ |
 | Background agent (emulation survives closing/crashing the UI), tray, single instance, clean `--exit` | ✅ |
 | Installer, portable build, CI and automatic releases | ✅ |
-| DirectInput force feedback, HID/Sony readers, macros, true Xbox One/Series (GIP) output | ⏳ planned |
+| DirectInput rumble (two-motor force feedback) | ✅ |
+| Hiding XInput pads (whole device: XInput + HID nodes) | ✅ |
+| HID/Sony readers, macros, true Xbox One/Series (GIP) output | ⏳ planned |
 
 ## Process architecture
 

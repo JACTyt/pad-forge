@@ -31,7 +31,9 @@ public static class PageHelp
             "Xbox 360 — найсумісніший; Xbox Series X|S — експериментально (Xbox 360 з ID Series); " +
             "DualShock 4 — значки PlayStation; DualSense і Switch 2 Pro — потрібен VIIPER.\n\n" +
             "«Модель» (експериментально) — під яким конкретним контролером (VID:PID) пад бачать Steam та ігри.\n" +
-            "«Приховати оригінал» — гра не бачитиме фізичний контролер (потрібен HidHide; лише DirectInput)."),
+            "«Приховати оригінал» — ігри не бачитимуть фізичний контролер ні через XInput, ні через DirectInput (потрібен HidHide).\n" +
+            "Порядок запуску: спершу PadForge з приховуванням, потім Steam і гра. Програми, запущені раніше (зазвичай Steam), " +
+            "бачать оригінал, доки їх не перезапустити або не перепідключити геймпад."),
         [Topic.KeyboardEditor] = ("Клавіші",
             "«Призначити…» → натисніть клавішу, кнопку миші або прокрутіть колесо. Кілька клавіш на одну кнопку — можна.\n\n" +
             "Миша керує обраним стіком. Камера «пливе» — зменште anti-deadzone; дрібні рухи не працюють — збільште.\n\n" +
@@ -76,7 +78,9 @@ public static class PageHelp
             "Xbox 360 — most compatible; Xbox Series X|S — experimental (Xbox 360 with the Series ID); " +
             "DualShock 4 — PlayStation prompts; DualSense and Switch 2 Pro — need VIIPER.\n\n" +
             "\"Model\" (experimental) — which specific controller (VID:PID) Steam and games see.\n" +
-            "\"Hide the original\" — the game won't see the physical controller (needs HidHide; DirectInput only)."),
+            "\"Hide the original\" — games won't see the physical controller via XInput or DirectInput (needs HidHide).\n" +
+            "Start-up order: PadForge with hiding first, then Steam and the game. Programs started earlier (usually Steam) " +
+            "keep seeing the original until restarted or the controller is re-plugged."),
         [Topic.KeyboardEditor] = ("Keys",
             "\"Assign…\" → press a key or mouse button, or scroll the wheel. Several keys per button are fine.\n\n" +
             "The mouse drives the chosen stick. Camera drifts — lower anti-deadzone; small moves ignored — raise it.\n\n" +

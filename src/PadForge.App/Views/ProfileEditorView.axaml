@@ -150,7 +150,14 @@
                   <TextBlock Classes="h2" Text="{l:T 'Навчання'}" />
                   <TextBlock FontSize="12" Text="{l:T 'Фізичний контролер'}" />
                   <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" HorizontalAlignment="Stretch" />
-                  <TextBlock Classes="muted" FontSize="12" Text="{Binding LearnStatus}" />
+                  <TextBlock Classes="muted" FontSize="12" Text="{Binding LearnStatus}" TextWrapping="Wrap" />
+                  <Button Content="{l:T 'Перемапувати все'}" Command="{Binding LearnAllCommand}" HorizontalAlignment="Stretch"
+                          IsVisible="{Binding !IsLearningAll}"
+                          ToolTip.Tip="{l:T 'Покроково: PadForge підсвічує кожен контрол на схемі, а ви натискаєте його на фізичному контролері.'}" />
+                  <Grid ColumnDefinitions="*,8,*" IsVisible="{Binding IsLearningAll}">
+                    <Button Grid.Column="0" Content="{l:T 'Пропустити'}" Command="{Binding SkipLearnStepCommand}" HorizontalAlignment="Stretch" />
+                    <Button Grid.Column="2" Content="{l:T 'Стоп'}" Command="{Binding StopLearnAllCommand}" HorizontalAlignment="Stretch" />
+                  </Grid>
                 </StackPanel>
               </Border>
 
